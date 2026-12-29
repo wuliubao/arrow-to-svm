@@ -1,6 +1,7 @@
-/* vecviz.js v0.2 — 「从一支箭头到支持向量机」这套课的公共零件
+/* vecviz.js v0.3 — 「从一支箭头到支持向量机」这套课的公共零件
  * 空间（有格子有刻度，把一列数换成画面里的位置）、一份一个环的箭头、一堆平面和它们的交线、飞船、星星、推导板、工具箱条、去硬币课的链接、按章排的路线。
  * 第1层添的：数字墙和贴着星星的墙（能一刀一刀消）、整套的天上（路、飞船、垂线）、整只的石台配方图、一段接一段地放。
+ * 第2层添的：飞船在正中间、四周都是星点的一片天，几支箭头撑起来的线、平面和整片空间，立着的石板（画曲线），自己让开的箭头名字，轻点一下。
  * 依赖：three.js r128、nnviz.js、mvworld.js、pgviz.js；飞船用动画画法，要再加 pleintoon.js，没加载也照样能用。
  * 一页课的骨架用 PG.lesson；本文件把它的两行代码条换成工具箱条，把它的路线换成按章排的。
  *
@@ -10,7 +11,7 @@
  */
 (function(root){
 'use strict';
-const VV={version:'0.2.0'};
+const VV={version:'0.3.0'};
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 /* ---------- 约定：第一、二、三支箭头，第一、二、三行 ---------- */
@@ -40,6 +41,8 @@ VV.rref=(A0,tol=1e-9)=>{                         // 推到底：看得出有几�
   return {R:A,piv};
 };
 VV.null=A=>{const {R,piv}=VV.rref(A),n=A[0].length,out=[];for(let f=0;f<n;f++){if(piv.includes(f))continue;const v=new Array(n).fill(0);v[f]=1;piv.forEach((c,r)=>{v[c]=-R[r][f]});out.push(v)}return out};      // 等于没开的开法
+VV.rank=A=>VV.rref(A).piv.length;                // 留几维：消成台阶，数一数有几级
+VV.cols=L=>L[0].map((_,i)=>L.map(v=>v[i]));      // 几支箭头竖着排成一面墙；再叫一次，又变回一支一支
 VV.sols=(A,b)=>{                                 // 有几个解：one 正好一个、none 没有、many 解不完；x 是其中一个，N 是等于没开的开法
   const n=A[0].length,{R,piv}=VV.rref(A.map((r,i)=>[...r,b[i]]));if(piv.includes(n))return {k:'none',x:null,N:VV.null(A)};
   const x=new Array(n).fill(0);piv.forEach((c,r)=>{x[c]=R[r][n]});return {k:piv.length===n?'one':'many',x,N:VV.null(A)};
@@ -98,6 +101,15 @@ VV.axes=(S,F,o={})=>{
   return {bars:B,labels:L,side:k=>nf.forEach(([l,j])=>l.p.copy(F.at([k*e*.95,j,0])))};      // side(1)：往前那排刻度挪到轴的右边，给往上那排让地方
 };
 
+// 名字贴在箭头尖外面，躺平的箭头贴在尖的上面或者下面：镜头转到哪边都不压着箭头，也不压着同一个方向接下去的路。和前面的名字、和 A 里的标签撞上了，就换个边。标签上记着 a、b：箭头的两头（l.p 就是 b）
+VV.beyond=(S,L,A=[])=>{
+  const p=V3(),q=V3();
+  S.onFrame(()=>{const used=[],size=l=>{if(l.w0!==l.h||!l.ww){l.w0=l.h;l.ww=l.el.offsetWidth;l.wh=l.el.offsetHeight}};A.forEach(l=>{if(!l.on||!l.el.textContent)return;size(l);q.copy(l.p).project(S.camera);used.push([(q.x+1)/2*S.W,(1-q.y)/2*S.H,l.ww/2-4,l.wh/2-2])});L.forEach(l=>{
+    if(!l.on||!l.a)return;p.copy(l.a).project(S.camera);q.copy(l.b).project(S.camera);const x=(q.x-p.x)*S.W,y=(p.y-q.y)*S.H,d=Math.hypot(x,y),up=d<14;size(l);
+    const ux=up?0:x/d,uy=up?-1:y/d,w=l.ww/2,h=l.wh/2,k=Math.min((w+7)/Math.max(1e-6,Math.abs(ux)),(h+8)/Math.max(1e-6,Math.abs(uy))),X=(q.x+1)/2*S.W,Y=(1-q.y)/2*S.H,sx=ux<0?-1:1;
+    const C=[Math.abs(uy)<.35?[ux*l.ww*.3,uy<.12?-h-10:h+10]:[ux*k,uy*k],[sx*(w+9),0],[sx*(w+9),-7],[sx*(w+9),7],[sx*w*.6,h+10],[sx*w*.6,-h-10],[-sx*(w+9),0]],free=([a,b],m)=>used.every(r=>Math.abs(X+a-r[0])>w+r[2]+3+m||Math.abs(Y+b-r[1])>h+r[3]+m);
+    const i=Math.max(0,C.findIndex((c,j)=>free(c,j===l.side?0:3))),[a,b]=C[i],m=`${b.toFixed(0)}px 0 0 ${a.toFixed(0)}px`;l.side=i;used.push([X+a,Y+b,w,h]);if(l.mk!==m){l.mk=m;l.el.style.margin=m}})});
+};
 // 受光、但不过曝的材质：颜色在亮处也不变味
 VV.mat=(k=.35)=>{const m=new THREE.MeshLambertMaterial({color:0xffffff});m.onBeforeCompile=q=>{q.fragmentShader=q.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * ${k.toFixed(2)};`)};return m};
 /* ---------- 转盘：把一个分组整个搁上去，绕着中心转 ---------- */
@@ -128,7 +140,7 @@ VV.arrows=(S,o)=>{
       const N=Math.abs(w.units||0);if(N>1.001){tc.set(col).lerp(NV.colors().ice,.6).multiplyScalar(.8);for(let k=1;k<N-1e-6&&nr<RN;k++){const u=L*k/N;if(u>L-h*.9)continue;p.copy(a).addScaledVector(d,u);put(rg,nr++,r*.9,r*1.75,tc)}}
       return A;
     },
-    end(k=n){sh.count=hd.count=k;rg.count=nr;[sh,hd,rg].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true});return A}};
+    end(k=n){sh.count=hd.count=k;rg.count=k?nr:0;[sh,hd,rg].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true});return A}};
   return A;
 };
 
@@ -292,6 +304,103 @@ VV.sky=(S,o)=>{
   };
   S.onFrame(()=>{if(!at)return;rt.setFromMatrixColumn(S.camera.matrixWorld,0);pt.p.copy(at).addScaledVector(rt,o.side||1.02);pt.p.y+=.2});
   return K;
+};
+
+/* ---------- 四周的星点：一大片小点，到得了的亮，到不了的暗 ---------- */
+// o：group、n 最多几颗、r 多大、lit 亮了什么颜色、dim 暗着什么颜色、halo 光晕多大
+// D.put([位置, ...]) 摆好；D.light(i => 亮几成, i => 过几秒再变)；D.skip = 第几颗先不画；D.near(e, 几个像素以内, i => 往后排几个像素) 鼠标边上是哪一颗
+VV.dots=(S,o)=>{
+  const n=o.n,id=o.group,r=o.r||.05,gp=S.group(id),m=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshBasicMaterial({color:0xffffff}),n),lit=new THREE.Color(o.lit===undefined?0xFFE9A8:o.lit),dim=new THREE.Color(o.dim===undefined?0x4A6890:o.dim),glow=new THREE.Color(0xFFD877);
+  const g=new THREE.BufferGeometry(),pos=new Float32Array(n*3),col=new Float32Array(n*3);g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const h=new THREE.Points(g,new THREE.PointsMaterial({size:(o.halo||.7)/Math.tan(S.camera.fov*Math.PI/360),map:NV.softTex(.3,64),vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));m.frustumCulled=h.frustumCulled=false;for(let i=0;i<n;i++)m.setColorAt(i,dim);m.count=0;S.add(id,m,h);
+  const Q=[],M=new THREE.Matrix4(),c=new THREE.Color(),v=V3(),D={mesh:m,Q,skip:-1,k:1,glow:1,live:true};let last=-2;
+  D.put=P=>{Q.length=0;P.forEach((p,i)=>{Q.push({p:p.clone(),a:0,b:0,w:0});pos.set([p.x,p.y,p.z],i*3)});g.setDrawRange(0,P.length);g.attributes.position.needsUpdate=true;D.live=true;return D};
+  D.light=(f,wait)=>{const now=NV.clock();Q.forEach((q,i)=>{const b=f(i);if(b!==q.b){q.b=b;q.w=NV.RM||!wait?0:now+wait(i)}});D.live=true;return D};
+  D.near=(e,px=16,bias)=>{const b=S.wrap.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;let k=-1,s=px;Q.forEach((q,i)=>{if(i===D.skip)return;v.copy(q.p).project(S.camera);if(v.z>1)return;const d=Math.hypot((v.x+1)/2*b.width-x,(1-v.y)/2*b.height-y)-(q.b>.5?3:0)+(bias?bias(i):0);if(d<s){s=d;k=i}});return k};
+  gp.anim.push(()=>{D.live=true});
+  S.onFrame((now,dt)=>{
+    if(!gp.vis||!D.live&&last===D.skip)return;last=D.skip;let live=false;const e=NV.RM?1:Math.min(1,dt*7);
+    Q.forEach((q,i)=>{if(q.a!==q.b){if(now>=q.w)q.a=Math.abs(q.b-q.a)<.01?q.b:q.a+(q.b-q.a)*e;live=true}const z=i===D.skip?1e-4:r*(1+1.15*q.a);m.setMatrixAt(i,M.makeScale(z,z,z).setPosition(q.p.x,q.p.y,q.p.z));m.setColorAt(i,c.copy(S.C.bg).lerp(dim,D.k).lerp(lit,Math.min(1,q.a*1.7)));c.copy(glow).multiplyScalar(i===D.skip?0:q.a*q.a*.62*D.glow);col.set([c.r,c.g,c.b],i*3)});
+    m.count=Q.length;m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=g.attributes.color.needsUpdate=true;D.live=live;
+  });
+  return D;
+};
+// 一个多边形，只留 w·v ≤ d 的那一半
+VV.trim=(P,w,d)=>{const R=[];P.forEach((a,i)=>{const b=P[(i+1)%P.length],s=VV.dot(w,a)-d,t=VV.dot(w,b)-d;if(s<=1e-9)R.push(a);if(s*t<-1e-18)R.push(VV.lerp(a,b,s/(s-t)))});return R};
+// 一批半透明的片。o：group、n 最多几个三角形、color、opacity、order 先后。Q.put([[画面里的点, ...], ...], 亮度)
+VV.sheet=(S,o)=>{
+  const g=new THREE.BufferGeometry(),a=o.opacity===undefined?.13:o.opacity;g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(o.n*9),3));g.setDrawRange(0,0);
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:o.color===undefined?0x7DD3FC:o.color,transparent:true,opacity:a,side:THREE.DoubleSide,depthWrite:false}));m.frustumCulled=false;m.renderOrder=o.order||2;S.add(o.group,m);
+  return {m,put(L,k=1){let i=0;const p=g.attributes.position;L.forEach(P=>{for(let j=1;j+1<P.length&&i<o.n*3;j++)[P[0],P[j],P[j+1]].forEach(v=>p.setXYZ(i++,v.x,v.y,v.z))});g.setDrawRange(0,i);p.needsUpdate=true;m.material.opacity=a*k}};
+};
+/* ---------- 几支箭头撑起来的地方：一支是一条线；线顺着第二支推出去，扫出一张平面；平面再顺着第三支推出去，扫满 ---------- */
+// o：group、frame（VV.space，画到它的 lo、hi 为止）、opacity
+// G.set([箭头, ...], {out 最后那支推出去了几份, col 每支的颜色, k 亮度, hide})：先挑出有用的那几支再画。G.r 是几维，G.piv 是哪几支有用，G.top() 一共要推几份才扫满
+// G.has(s) 到不到得了；G.when(s) 最后那支推出去几份的时候扫到它
+VV.span=(S,o)=>{
+  const id=o.group,F=o.frame,lo=F.lo,hi=F.hi,op=o.opacity===undefined?.13:o.opacity,B=PG.bars(S,{group:id,n:o.n||170,size:.02,opacity:.85}),EL=1e-9,sc=(v,k)=>v.map(q=>q*k);
+  const base=VV.sheet(S,{group:id,n:12,opacity:op,order:2}),rest=VV.sheet(S,{group:id,n:56,opacity:op*.3,order:1}),G={r:0,piv:[],B:[],n:null,w:null,bars:B};
+  G.pick=V=>{                                    // w·s 正好是“到 s 去，最后那一支要开几份”
+    G.piv=V.length?VV.rref(VV.cols(V)).piv:[];G.r=G.piv.length;G.B=G.piv.map(j=>V[j]);const [a,b,c]=G.B,n=G.n=G.r>1?VV.cross(a,b):null;
+    G.w=G.r===1?sc(a,1/VV.dot(a,a)):G.r===2?sc(VV.cross(n,a),1/VV.dot(n,n)):G.r===3?sc(n,1/VV.dot(n,c)):null;return G};
+  G.has=s=>G.r===3||(G.r===2?Math.abs(VV.dot(G.n,s))<EL:G.r===1?VV.norm(VV.cross(G.B[0],s))<EL:VV.norm(s)<EL);
+  G.when=s=>G.r?Math.abs(VV.dot(G.w,s)):0;
+  G.top=()=>G.r===1?Math.min(...G.B[0].map((v,i)=>Math.abs(v)<EL?1e9:hi[i]/Math.abs(v))):G.r===2?Math.max(...VV.clip(G.n,0,lo,hi).map(v=>Math.abs(VV.dot(G.w,v)))):G.r===3?hi.reduce((s,h,i)=>s+Math.abs(G.w[i])*h,0):0;
+  G.set=(V,w={})=>{
+    G.pick(V);const top=G.top(),up=Math.min(w.out===undefined?1e9:w.out,top),part=up<top-EL,C=G.piv.map(j=>(w.col||VV.COL)[j]),k=w.k===undefined?1:w.k;let e=0;const put=(p,q,c,z)=>{if(e<B.n)B.set(e++,F.at(p),F.at(q),c,z)};B.mesh.material.opacity=.85*k;
+    if(!G.r||w.hide){B.end(0);base.put([]);rest.put([]);return G}
+    const [a,b,c]=G.B;if(G.r===1){if(up>1e-3)put(sc(a,-up),sc(a,up),C[0],.05);B.end(e);base.put([]);rest.put([]);return G}
+    const n=G.n,L=G.r===2?up:1e9,w2=sc(VV.cross(n,a),1/VV.dot(n,n)),at=q=>q.map(v=>F.at(v)),line=(p,v,col,z)=>{const q=VV.slab(p,v,lo,hi);if(q)put(q[0],q[1],col,z);return q};
+    for(const s of [1,-1])for(let i=s>0?0:-1;Math.abs(i)<40&&Math.abs(i)<=L+EL;i+=s)if(!line(sc(b,i),a,C[0],i?undefined:.036))break;      // 顺着第一支的线，隔一份第二支画一条
+    for(const s of [1,-1])for(let i=s>0?0:-1;Math.abs(i)<40;i+=s){const p=sc(a,i),q=VV.slab(p,b,lo,hi);if(!q)break;const [t0,t1]=q.map(v=>clamp(VV.dot(w2,v),-L,L));if(t1-t0>1e-3)put(VV.add(p,b,t0),VV.add(p,b,t1),C[1],i?undefined:.036)}
+    let P=VV.clip(n,0,lo,hi);if(G.r===2&&part){P=VV.trim(VV.trim(P,w2,L),sc(w2,-1),L);if(up>1e-3)for(const s of [1,-1])line(sc(b,s*L),a,C[1],.045)}
+    const R=[],now=P.length>2?[at(P)]:[];
+    if(G.r===3&&up>1e-3){const d=VV.dot(n,c),st=Math.max(1,Math.ceil(top/6)),cut=i=>VV.clip(n,d*i,lo,hi);for(let i=st;i<=up+EL;i+=st)for(const s of [1,-1]){const q=cut(i*s);if(q.length)R.push(at(q))}
+      if(part)for(const s of [1,-1]){const q=cut(up*s);if(q.length){now.push(at(q));q.forEach((p,j)=>put(p,q[(j+1)%q.length],C[2],.028))}}}
+    B.end(e);base.put(now,k);rest.put(R,k);return G;
+  };
+  return G;
+};
+/* ---------- 飞船在正中间的一片天：三根轴、四周的星点、几支从原点出发的箭头、它们撑起来的地方、接起来的路 ---------- */
+// o：group、u 一格多大、mid 正中间放哪儿、yaw 转多少、r 往每个方向画几格、stars 要不要星点、names colors 三根轴叫什么、axis 三根轴各画多长、n 最多几支
+// R.paint({V 几支箭头, use 用哪几支（默认全用）, base 照哪几支铺（默认和 use 一样）, col 颜色, tag 名字, len 画出几成长, x 各开几份, out 推出去几份, hide 不铺, k 铺的亮度, lit(i, s) 自己定这颗亮几成})：返回停在哪
+// R.dots 是星点（VV.dots），R.pts 是它们的坐标，R.index(s) 是第几颗；R.name(k, 文字) 换轴的名字；R.pin 取景用的八个角
+VV.room=(S,o)=>{
+  const id=o.group,q=o.r||3,n=o.n||5,F=VV.space(S,Object.assign({},o,{lo:[-q,-q,-q],hi:[q,q,q]})),co=o.colors||VV.ROW,nm=o.names||VV.DIR,ax=PG.bars(S,{group:id,n:6,size:.024}),dk=c=>new THREE.Color(c).lerp(S.C.bg,.62).getHex();
+  const E3=[[1,0,0],[0,1,0],[0,0,1]],far=V3(0,-99,0),al=o.axis||[q+.35,q+.35,q+.35];E3.forEach((v,i)=>{ax.set(i*2,F.at([0,0,0]),F.at(v.map(k=>k*al[i])),co[i]);ax.set(i*2+1,F.at([0,0,0]),F.at(v.map(k=>-k*(q+.1))),dk(co[i]))});ax.end(6);
+  const names=E3.map((v,i)=>S.label(`<b style="color:${VV.hex(co[i])}">${nm[i]}</b>`,F.at(v.map(k=>k*(al[i]+(i===2?.36:.62)/F.u))),{group:id}));
+  const pts=[];if(o.stars)for(let i=-q;i<=q;i++)for(let j=-q;j<=q;j++)for(let k=-q;k<=q;k++)pts.push([i,j,k]);const dots=o.stars?VV.dots(S,{group:id,n:pts.length,r:.042*F.u,halo:.62*F.u}).put(pts.map(v=>F.at(v))):null;
+  const span=VV.span(S,{group:id,frame:F,opacity:o.opacity}),home=VV.arrows(S,{group:id,n,r:o.thin||.042}),path=VV.arrows(S,{group:id,n,r:o.thick||.06,rings:8}),tags=[...Array(n)].map(()=>S.label('',far,{group:id,cls:'eq'}));VV.beyond(S,tags,names);
+  const pin=[];for(let i=0;i<8;i++){const p=F.at([i&1?q:-q,i&2?q:-q,i&4?q+.5/F.u:-q]);pin.push(PG.b3(p.x,p.x,p.y,p.y,p.z,p.z))}
+  const K={F,dots,pts,span,home,path,names,tags,ax,pin,p:[0,0,0],box:F.box(),index:s=>s.every(v=>Math.abs(v-Math.round(v))<1e-9&&Math.abs(v)<q+.5)?((Math.round(s[0])+q)*(2*q+1)+Math.round(s[1])+q)*(2*q+1)+Math.round(s[2])+q:-1};
+  K.name=(i,t)=>{if(names[i].h!==t){names[i].h=t;names[i].el.innerHTML=`<b style="color:${VV.hex(co[i])}">${t}</b>`}};
+  K.paint=(w={})=>{
+    const V=w.V||[],use=w.use||V.map((_,i)=>i),by=w.base||use,col=w.col||VV.COL,O=F.at([0,0,0]);span.set(by.map(i=>V[i]),{out:w.out,col:by.map(i=>col[i]),k:w.k,hide:w.hide});
+    V.forEach((v,i)=>{const z=VV.norm(v),g=w.len?w.len[i]:1,on=use.includes(i)&&z>1e-6&&g>1e-3,t=on&&w.tag&&w.tag[i]||'',l=tags[i],tip=v.map(k=>k*g);home.set(i,O,on?F.at(tip):O,col[i]);if(l.h!==t){l.h=t;l.el.innerHTML=t?`<span style="color:${VV.hex(col[i])}">${t}</span>`:''}l.p.copy(t?F.at(tip):far);l.a=O;l.b=l.p});home.end(V.length);for(let i=V.length;i<n;i++)tags[i].p.copy(far);
+    let a=[0,0,0];if(w.x){V.forEach((v,i)=>{const b=VV.add(a,v,w.x[i]||0);path.set(i,F.at(a),F.at(b),col[i],{units:w.x[i]});a=b});path.end(V.length)}else path.end(0);K.p=a;
+    if(dots){const u=w.out===undefined?1e9:w.out;dots.light(i=>w.lit?w.lit(i,pts[i]):w.hide||!span.has(pts[i])||span.when(pts[i])>u+1e-9?0:span.r===3&&span.when(pts[i])>1e-9?.55:1)}
+    return a;
+  };
+  return K;
+};
+// 轻点一下（没有拖）才算：fn(e)
+VV.tap=(S,fn)=>{let d=null;const el=S.renderer.domElement;S.wrap.addEventListener('pointerdown',e=>{d=e.target===el&&!(e.button>0)?[e.clientX,e.clientY,NV.clock()]:null});addEventListener('pointerup',e=>{if(!d)return;const q=d;d=null;if(Math.hypot(e.clientX-q[0],e.clientY-q[1])<6&&NV.clock()-q[2]<.6)fn(e)})};
+
+/* ---------- 立着的石板：画曲线用，横着是 x，竖着是多高 ---------- */
+// o：group、x y z 正中间、w h、ax ay:{name, lo, hi, step}、n 最多几条、m 一条分几段
+// D.at(a, b, 往前凸多少)；D.line(i, f, 颜色, 粗细) 画第 i 条，冲出石板的剪掉；D.end(k) 一共用了几条；D.box
+VV.board=(S,o)=>{
+  const id=o.group,{x,y}=o,z=o.z||0,w=o.w,h=o.h,A=o.ax,C=o.ay,m=o.m||80,X=v=>x-w/2+(v-A.lo)/(A.hi-A.lo)*w,Y=v=>y-h/2+(v-C.lo)/(C.hi-C.lo)*h,seq=q=>{const t=[];for(let v=q.lo;v<=q.hi+1e-9;v+=q.step)t.push(v);return t},a=seq(A),c=seq(C),tx=v=>String(v).replace('-','−');
+  const back=MV.boxMesh(w+.34,h+.34,.24,MV.mat('body'),x,y,z-.19),foot=MV.boxMesh(w*.72,.3,.7,MV.mat('foot'),x,y-h/2-.46,z-.2);S.add(id,back,foot);
+  const n=(a.length-1)*(c.length-1),tl=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xffffff}),n),M=new THREE.Matrix4(),c1=new THREE.Color(MV.palette.top),c2=new THREE.Color(MV.palette.top2);tl.frustumCulled=false;let k=0;
+  for(let i=0;i+1<a.length;i++)for(let j=0;j+1<c.length;j++){const x0=X(a[i]),x1=X(a[i+1]),y0=Y(c[j]),y1=Y(c[j+1]);tl.setColorAt(k,(i+j)%2?c2:c1);tl.setMatrixAt(k++,M.makeScale(x1-x0-.035,y1-y0-.035,.07).setPosition((x0+x1)/2,(y0+y1)/2,z-.035))}S.add(id,tl);
+  const ln=PG.bars(S,{group:id,n:2,size:.022,color:0xCBD5E1}),B=PG.bars(S,{group:id,n:(o.n||4)*m,size:.05});let e=0;if(C.lo<0&&C.hi>0)ln.set(e++,V3(X(A.lo),Y(0),z+.02),V3(X(A.hi),Y(0),z+.02));if(A.lo<0&&A.hi>0)ln.set(e++,V3(X(0),Y(C.lo),z+.02),V3(X(0),Y(C.hi),z+.02));ln.end(e);
+  a.forEach(v=>S.label(tx(v),[X(v),y-h/2-.36,z+.1],{group:id,cls:'sm'}));c.forEach(v=>S.label(tx(v),[x-w/2-.4,Y(v),z+.1],{group:id,cls:'sm'}));S.label(`<b>${A.name} →</b>`,[X(A.hi)-.1,y-h/2-.78,z+.1],{group:id});S.label(`<b>${C.name}</b>`,[x-w/2-.25,y+h/2+.42,z+.1],{group:id});
+  const D={X,Y,ax:A,ay:C,at:(p,q,d=0)=>V3(X(p),Y(q),z+d),box:PG.b3(x-w/2-.75,x+w/2+.35,y-h/2-1.05,y+h/2+.62,z-.3,z+.3)};let u=0;
+  D.line=(i,f,col,sz)=>{
+    if(i===0)u=0;const dz=.05+.018*i;for(let j=0;j<m;j++){let p=A.lo+(A.hi-A.lo)*j/m,q=A.lo+(A.hi-A.lo)*(j+1)/m,v=f(p),t=f(q);if(Math.max(v,t)<C.lo||Math.min(v,t)>C.hi)continue;const cut=(p,v,q,t)=>{const g=v>C.hi?C.hi:v<C.lo?C.lo:null;return g===null?[p,v]:[p+(q-p)*(g-v)/(t-v),g]},a0=cut(p,v,q,t),a1=cut(q,t,p,v);if(u<B.n)B.set(u++,D.at(a0[0],a0[1],dz),D.at(a1[0],a1[1],dz),col,sz)}return D};
+  D.end=()=>{B.end(u);return D};
+  return D;
 };
 
 /* ---------- 石台上的立体配方图，整只的：石台、方盒子、几张平面和交线、绿球、转盘 ---------- */

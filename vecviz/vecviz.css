@@ -56,6 +56,11 @@ header .bk b{color:var(--ink);font-weight:600}
 .lb.n6{font-size:17px}
 .lb.eq{font:600 15px/1.2 "Instrument Sans","Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
 
+/* 舞台右上角的计数 */
+.tally{position:absolute;right:16px;top:14px;font:800 26px/1 "Sofia Sans Condensed","Noto Sans SC",sans-serif;color:var(--ice);pointer-events:none;font-variant-numeric:tabular-nums;text-shadow:0 0 6px #060A14,0 0 3px #060A14}
+.tally i{font-style:normal;font-weight:800;color:#FFE9A8}
+@media(max-width:600px){.tally{right:12px;top:10px;font-size:20px}}
+
 /* 名字对照表 */
 .names{margin-top:clamp(28px,4vw,48px)}
 .names table{width:100%;border-collapse:collapse;font-size:15px}
