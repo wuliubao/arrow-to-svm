@@ -42,7 +42,22 @@ const JS={
   const y=l=>add(add(P0,a,l[0]),b,l[1]),q1=y([1,1]),q2=y([-1,.5]),p1=[3,0,1];O['搬高的平面']=[q1,q2,[P0,q1,q2,add(q1,q2),add(q1,q2,-1),by(add(q1,q2),.5)].map(w=>dot(n,w))];O['换个落脚点']=[dot(n,p1),got(cols([a,b]),add(q1,p1,-1))];O['方程的解']=[-1,0,1,2].map(t=>add(STARS[0],z,t));
   const t=VM3.DEF.t,mv=(A,w)=>v=>add(combine(A,v),w),R=MOVE.turn.M,w=[0,1];O['搬家']=[[0,0],[1,0],[0,1],[2,1]].map(mv(M,t));O['先搬再拉']=[combine(M,t),combine(M,add(x,t)),add(combine(M,x),combine(M,t))];O['两次搬家']=[mul(R,M),add(combine(R,t),w),mv(R,w)(mv(M,t)(x))];
   O['船头']=[0,1].map(q=>spinTo(90,2,q).map(r=>+r[0].toFixed(12)+0));O['差几度']=[1,5,10,20,30,45,60,90].map(g=>[g,apart(g)]);O['两次半扁']=[90,60,45,30,10,1,0].map(g=>{const E=mul(press(g),FLOOR);return [g,rank(press(g)),rank(E),norm(combine(E,[1,0,0]))]});
-  const H=big(I2,[2,1]);O['写成一块']=[[0,0,0],[0,0,1],[0,0,2],[1,1,1]].map(q=>combine(H,q));O['两块一乘']=mul(big(R,w),big(M,t));return O}
+  const H=big(I2,[2,1]);O['写成一块']=[[0,0,0],[0,0,1],[0,0,2],[1,1,1]].map(q=>combine(H,q));O['两块一乘']=mul(big(R,w),big(M,t));return O},
+ 4:()=>{
+  const {RULE,road,knob,TRI,sad,piv,qd,GRID,tt,KIND,XY,BIRD,WHO,MU,SD,S2,RHO,three,least,ought,four,fair,middle,fan,free,HOME,GOAL,mean,cov,inv}=VM4,{dot,norm,angle,add,combine,pull,mul,cols}=VV,O={},F=['walk','fly','king'].map(k=>RULE[k].f),dir=t=>[Math.cos(t*Math.PI/180),Math.sin(t*Math.PI/180)],x=[3,4],y=[2,-1],u=[1,1],w=[1,-1];
+  O['到星星']=[x,[2,1,2],[-1.5,2],[4,-4]].map(v=>F.map(f=>f(v)));O['一步远']=F.map(f=>[0,30,45,90,200].map(t=>1/f(dir(t))));O['斜着跨']=[x,[-1.5,2]].map(v=>road([0,0],v,'king').map(([a,b])=>add(b,a,-1)));
+  O['点积']=[dot(x,x),norm(x),dot(x,y),dot(y,x),dot(x,[4,-3]),dot(add(x,y),[1,2]),dot(x,[1,2])+dot(y,[1,2])];O['塞一块']=[qd(TRI,x),norm(x,TRI),norm([1,0],TRI),norm([0,1],TRI),dot(x,y,TRI),dot(y,x,TRI)];
+  O['拧一拧']=[[1,1,0],[3,1,0],[1,1,.5],[2,3,-.9],[4,1,.9]].map(([a,b,c])=>[a,b,c,norm(x,knob(a,b,c)),dot(x,y,knob(a,b,c))]);O['圈有多远']=[TRI,knob(2,3,-.9)].map(M=>[0,30,45,90,135].map(t=>1/norm(dir(t),M)));
+  O['斜着的那一格']=[-1.5,-1,0,.5,1,1.5,2].map(c=>[c,qd(sad(c),u),qd(sad(c),w),...piv(sad(c)),Math.min(...[...Array(36)].map((_,i)=>qd(sad(c),dir(5*i))))]);O['不对称']=[dot([1,0],[0,1],[[1,1],[0,1]]),dot([0,1],[1,0],[[1,1],[0,1]])];
+  O['拉格子']=['skew','long','turn','flat'].map(k=>{const A=GRID[k].M,s=[2,1];return [tt(A),combine(A,s),norm(s,tt(A)),norm(combine(A,s))]});O['压扁量不出']=[qd(tt(GRID.flat.M),u),piv(tt(GRID.flat.M))];O['找回来']=[TRI,knob(2,3,-.9),tt(GRID.skew.M)].map(pull);
+  const W=WHO.map(i=>XY[i]),V4=BIRD.map(p=>p.v),S4=cov(V4),dg=v=>v.map((q,i)=>v.map((_,j)=>i===j?q:0)),W4=WHO.map(i=>V4[i]),far=XY.map(v=>norm(add(v,MU,-1),KIND[2].M));
+  O['企鹅']=[XY.length,...W4];O['散开']=[MU,SD,S2,RHO];O['多远']=KIND.map(k=>three(k.M,W));O['最像的']=O['多远'].map(least);O['四个尺寸']=[dg([1,1,1,1]),dg(S4.map((r,i)=>1/r[i])),inv(S4)].map(M=>three(M,W4));O['重画']=KIND.map(k=>W.map(v=>combine(k.A,add(v,MU,-1))));
+  O['乙怪不怪']=[far[WHO[1]],far.filter(v=>v>far[WHO[1]]).length,far[WHO[0]],far[WHO[2]]];O['照鳍长该有多重']=W.map(ought);const d=(a,b)=>norm(add(a,b,-1),KIND[2].M);O['换个距离']=[d(W[0],W[1]),d(W[1],W[0]),d(W[0],W[0])];
+  const p=[3,1];O['夹角']=[[3,1],[1,3],[-1,3],[-3,1],[-3,-1],[2,6]].map(q=>[dot(p,q),norm(q),angle(p,q)]);O['变了几度']=[.25,1,2,3,4].map(k=>[k,angle(u,w,knob(k,1,0))]);O['这把尺子下的垂直']=[dot(u,[1,-3],TRI),angle(u,[1,-3]),norm(u,TRI),norm(w,TRI),dot(u,w,TRI)];
+  const e=[3,1],h=[1,2],L=[...F,v=>norm(v,TRI)];O['平行四边形']=L.map(f=>four(f,e,h));O['倒推点积']=O['平行四边形'].map(q=>(q[0]-q[1])/4);
+  const r=NV.rng(5),ran=(n,k=6)=>[...Array(n)].map(()=>r()*k-k/2);for(let i=0;i<300;i++){const n=2+Math.floor(r()*4);ran(n);ran(n);r()}for(let i=0;i<300;i++){r();ran(2)}for(let i=0;i<300;i++)ran(15);const c=[0,0,0];for(let i=0;i<1000;i++){const a=ran(2),b=ran(2);F.forEach((f,j)=>{c[j]+=fair(four(f,a,b))})}O['随便抓一千个']=c;
+  const D=[2,3,10,100,1000];O['多半几度']=D.map(q=>[q,...middle(q)]);O['真抽三百对']=D.map(q=>{const v=fan(q);return [q,Math.min(...v),Math.max(...v),v.reduce((s,a)=>s+a,0)/300,v.filter(a=>Math.abs(a-90)<10).length]});
+  const via=[-1,3];O['绕过去']=F.map(f=>[f(add(GOAL,HOME,-1)),f(add(via,HOME,-1))+f(add(GOAL,via,-1))]);O['不算绕路']=free(HOME,GOAL);return O}
 };
 (async()=>{
   const want=process.argv.slice(2),list=want.length?want:Object.keys(JS);let bad=0;

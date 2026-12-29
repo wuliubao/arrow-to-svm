@@ -6,7 +6,7 @@ const {open,PAGE}=require('./lib.js');
     const {b,p,errs,step,w}=await open(PAGE[n],m?{w:390,h:844}:{w:1280,h:860}),nan=new Set(),wide=new Set();let clicks=0;
     const look=async tag=>{const [t,x]=await p.evaluate(()=>[[...document.querySelectorAll('.panel,.ctrl,.rd,#insetT,.nv-labels,#code')].map(e=>e.innerText).join('\n'),document.documentElement.scrollWidth-innerWidth]),q=/.{0,16}(NaN|undefined|Infinity).{0,16}/.exec(t);if(q)nan.add(tag+'：'+q[0]);if(x>0)wide.add(tag+' 宽出去 '+x)};
     const poke=async tag=>{
-      for(const box of ['#own:not([hidden]) button','.ctrl button:not(:disabled)']){const k=await p.$$eval(box,e=>e.length);for(let i=0;i<k;i++){const q=(await p.$$(box))[i];if(!q||!await q.isEnabled())continue;await q.click();clicks++;await w(140);await look(`${tag} 按钮 ${i}`)}}
+      for(const box of ['#own:not([hidden]) button','.ctrl button:not(:disabled)']){const k=await p.$$eval(box,e=>e.length);for(let i=0;i<k;i++){const q=(await p.$$(box))[i];if(!q||!await q.isVisible()||!await q.isEnabled())continue;await q.click();clicks++;await w(140);await look(`${tag} 按钮 ${i}`)}}
       for(const s of await p.$$eval('.ctrl input[type=range]:not(:disabled),#own:not([hidden]) input[type=range]',e=>e.map(x=>'#'+x.id)))for(const v of ['min','max','mid']){await p.evaluate(([s,v])=>{const e=document.querySelector(s);if(!e||e.disabled)return;e.value=v==='mid'?(+e.min+ +e.max)/2:e[v];e.dispatchEvent(new Event('input',{bubbles:true}))},[s,v]);clicks++;await w(170);await look(`${tag} ${s} ${v}`)}
     };
     const k=await p.$$eval('#dots button',e=>e.length);for(let i=0;i<k;i++){await step(i);await w(500);await look(`第 ${i} 步`);await poke(`第 ${i} 步`)}

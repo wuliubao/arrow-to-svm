@@ -1,8 +1,9 @@
-/* vecviz.js v0.4 — 「从一支箭头到支持向量机」这套课的公共零件
+/* vecviz.js v0.5 — 「从一支箭头到支持向量机」这套课的公共零件
  * 空间（有格子有刻度，把一列数换成画面里的位置）、一份一个环的箭头、一堆平面和它们的交线、飞船、星星、推导板、工具箱条、去硬币课的链接、按章排的路线。
  * 第1层添的：数字墙和贴着星星的墙（能一刀一刀消）、整套的天上（路、飞船、垂线）、整只的石台配方图、一段接一段地放。
  * 第2层添的：飞船在正中间、四周都是星点的一片天，几支箭头撑起来的线、平面和整片空间，立着的石板（画曲线），自己让开的箭头名字，轻点一下。
  * 第3层添的：交给一块矩阵或者一个函数就变形的格子，跟着格子一起歪的分组（飞船也逃不掉），能斜过来摆的平地。
+ * 第4层添的：带着尺子的点积、长短、夹角，整套的平地，离原点几步远的圈，照尺子量的夹角弧，系着数的绳子。
  * 依赖：three.js r128、nnviz.js、mvworld.js、pgviz.js；飞船用动画画法，要再加 pleintoon.js，没加载也照样能用；会变形的格子用 wireframe.js 画线。
  * 一页课的骨架用 PG.lesson；本文件把它的两行代码条换成工具箱条，把它的路线换成按章排的。
  *
@@ -12,7 +13,7 @@
  */
 (function(root){
 'use strict';
-const VV={version:'0.4.0'};
+const VV={version:'0.5.0'};
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 /* ---------- 约定：第一、二、三支箭头，第一、二、三行 ---------- */
@@ -20,7 +21,7 @@ VV.COL=[0x00F2A9,0xA78BFA,0xFBBF24];            // 一号薄荷绿、二号紫�
 VV.ROW=[0x60A5FA,0xF472B6,0xA3E635];            // 往右蓝、往前粉、往上青柠
 VV.DIR=['往右','往前','往上'];VV.NTH=['一号','二号','三号'];
 VV.hex=c=>'#'+c.toString(16).padStart(6,'0');
-VV.num=(v,d=2)=>{const s=(Math.abs(v)<5e-10?0:v).toFixed(d).replace(/\.?0+$/,'');return (s==='-0'?'0':s||'0').replace('-','−')};   // 3、2.5、−1：去掉末尾的 0
+VV.num=(v,d=2)=>{let s=(Math.abs(v)<5e-10?0:v).toFixed(d);if(d>0)s=s.replace(/\.?0+$/,'');return (s==='-0'?'0':s).replace('-','−')};   // 3、2.5、−1：去掉小数末尾的 0
 VV.vec=(a,d=2)=>`(${a.map(v=>VV.num(v,d)).join(', ')})`;
 // 两位小数写得尽的写小数（0.5、−0.75），写不尽的写分数（4/3），都不是就取两位
 const cut3=v=>{if(Math.abs(v)<5e-10||Math.abs(v-Math.round(v*100)/100)<1e-9)return null;for(let q=3;q<=12;q++){const p=Math.round(v*q);if(Math.abs(v*q-p)<1e-9)return [p,q]}return null};
@@ -66,7 +67,10 @@ VV.cut=(M,o,u=1)=>M.map((r,i)=>o.k==='swap'?M[i===o.t?o.s:i===o.s?o.t:i]:i!==o.t
 VV.stair=(M,n,eps=1e-9)=>{const P=[],z=v=>Math.abs(v)<=eps;let r=0,j=0;for(;j<n&&r<M.length;j++){if(M.slice(r).every(q=>z(q[j])))continue;if(z(M[r][j])||!M.slice(r+1).every(q=>z(q[j])))break;P.push([r,j]);r++}return {P,done:j===n||r===M.length}};
 VV.mul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,v,k)=>s+v*B[k][j],0)));      // 先动 B，再动 A：第 j 列是 B 的第 j 列被 A 再送一次
 VV.change=(A,B)=>VV.cols(VV.cols(VV.mul(A,B)).map(v=>VV.sols(B,v).x));            // 同一次动手，换到 B 这组基里怎么写
-VV.dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);VV.norm=a=>Math.sqrt(VV.dot(a,a));
+// 量：M 是尺子，一块对称、正定的矩阵；不给就是普通的点积
+VV.dot=(a,b,M)=>{const c=Array.isArray(M)?VV.combine(M,b):b;return a.reduce((s,v,i)=>s+v*c[i],0)};VV.norm=(a,M)=>Math.sqrt(VV.dot(a,a,M));
+VV.angle=(a,b,M)=>Math.acos(clamp(VV.dot(a,b,M)/VV.norm(a,M)/VV.norm(b,M),-1,1))*180/Math.PI;
+VV.pull=M=>{const a=Math.sqrt(M[0][0]);return [[a,M[0][1]/a],[0,Math.sqrt(M[1][1]-M[0][1]**2/M[0][0])]]};      // 给一把平地上的尺子，找一块能把格子拉成它的：拉完用普通尺子量，和拉之前用它量一样。往右那根轴不拐弯
 VV.cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 VV.add=(a,b,k=1)=>a.map((v,i)=>v+k*b[i]);VV.lerp=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
 
@@ -467,12 +471,56 @@ VV.cube=(S,o)=>{
   return Q;
 };
 
+/* ---------- 平地，整套的：斜着摆，暗格子不动，两根轴，几支箭头和它们的名字 ---------- */
+// o：group、u、mid、w h 往右、往前各画几格、tilt、more、r 箭头粗细、n 最多几支箭头、tags 几个名字、bare 不写轴的名字、net 会变形的那张网画到几格（不给就没有）
+// K.F 是空间，K.A 是箭头，K.tags 是名字（K.say(第几个, 从哪, 到哪, 写什么)），K.net 是网（VV.lattice），K.nm 是轴的名字，往里加标签，别的名字就会让开它；K.reach(a, b) 往右、往前那两根轴各画到几格，名字跟着挪
+VV.field=(S,o)=>{
+  const id=o.group,F=VV.space(S,{group:id,u:o.u,mid:o.mid,tilt:o.tilt===undefined?38*Math.PI/180:o.tilt,lo:[-o.w,-o.h,0],hi:[o.w,o.h,0]}),dk=c=>new THREE.Color(c).lerp(S.C.bg,.6).getHex(),far=V3(0,-99,0),O=[0,0];VV.floor(S,F,{more:o.more,color:0x3F6796});
+  const ax=PG.bars(S,{group:id,n:4,size:.022});ax.set(2,F.at(O),F.at([-o.w,0]),dk(VV.ROW[0]));ax.set(3,F.at(O),F.at([0,-o.h]),dk(VV.ROW[1]));
+  const nm=o.bare?[]:[0,1].map(i=>S.label(`<b style="color:${VV.hex(VV.ROW[i])}">${VV.DIR[i]}</b>`,far,{group:id})),reach=(a,b)=>{ax.set(0,F.at(O),F.at([a,0]),VV.ROW[0]);ax.set(1,F.at(O),F.at([0,b]),VV.ROW[1]);ax.end(4);nm.forEach((l,i)=>l.p.copy(F.at(i?[0,b+.42/o.u]:[a+.62/o.u,0])))};reach(o.w+.3,o.h+.3);
+  const net=o.net?VV.lattice(S,{group:o.netGroup||id,frame:F,lo:[-o.net,-o.net],hi:[o.net,o.net]}):null,A=VV.arrows(S,{group:id,n:o.n||9,r:o.r||.048,rings:8}),tags=[...Array(o.tags||4)].map(()=>S.label('',far,{group:id,cls:'eq'}));VV.beyond(S,tags,nm);
+  return {F,net,A,tags,nm,ax,reach,say(i,a,b,t){const l=tags[i],h=t||'';if(l.h!==h){l.h=h;l.el.innerHTML=h}l.a=a;l.b=b;l.p.copy(h?b:far)}};
+};
+/* ---------- 几步远的地方：从原点出发，往哪边走都正好量出 r 步，连成一圈。尺子是什么，圈就是什么样 ---------- */
+// o：group、frame、n 最多几圈、m 一圈分几段、size、color 暗的圈、hot 亮的圈、fill 亮圈里面铺的颜色、opacity、lift 离地多高
+// R.set(len, {r:[1, 2, ...] 各是几步, at 亮的那一圈是几步, map v => 挪到哪, k 粗细几倍, dim 暗的圈多亮, col 亮的圈换个颜色, no 不铺})：len(v) 是这把尺子量 v 有几步；量不出来的方向空着
+// R.on(v) 亮的那一圈在 v 这个方向上的位置（挪过以后的）
+VV.rings=(S,o)=>{
+  const F=o.frame,m=o.m||96,n=o.n||9,id=o.group,B=PG.bars(S,{group:id,n:(n+1)*m,size:o.size||.018}),Q=VV.sheet(S,{group:id,n:m,color:o.fill===undefined?0x38BDF8:o.fill,opacity:o.opacity===undefined?.1:o.opacity,order:1}),dim=new THREE.Color(o.color===undefined?0x7DD3FC:o.color),c=new THREE.Color(),h=o.lift===undefined?.025:o.lift;
+  const D=[...Array(m)].map((_,j)=>{const a=Math.PI*2*j/m;return [Math.cos(a),Math.sin(a)]}),R={B,at:0,len:null,map:v=>v};
+  R.set=(len,w={})=>{
+    const map=R.map=w.map||(v=>v),k=w.k||1,hot=w.at||0;R.len=len;R.at=hot;let e=0;const one=(r,col,z,lift)=>{const P=D.map(d=>{const L=len(d);return L>1e-9&&isFinite(L)?F.at(map([d[0]*r/L,d[1]*r/L]),lift):null});P.forEach((p,j)=>{const q=P[(j+1)%m];if(p&&q&&e<B.n)B.set(e++,p,q,col,z)});return P};
+    c.copy(S.C.bg).lerp(dim,w.dim===undefined?.5:w.dim);(w.r||[]).forEach(r=>{if(Math.abs(r-hot)>1e-6)one(r,c,(o.size||.018)*k,h)});const P=hot>1e-6?one(hot,w.col===undefined?(o.hot===undefined?0xE0F2FE:o.hot):w.col,(o.size||.018)*2.3*k,h*1.6):[];B.end(e);Q.put(w.no||P.length<3||P.some(p=>!p)?[]:[P]);return R};
+  R.on=v=>{const L=R.len(v);return L>1e-9?R.map(v.map(q=>q*R.at/L)):R.map([0,0])};
+  return R;
+};
+/* ---------- 夹角：一段弧，或者一个直角的小方框。照着尺子画，尺子说垂直才是方框 ---------- */
+// o：group、frame、m 弧分几段、size、color、lift。A.set(x, y, {pull 这把尺子对应的拉法（VV.pull，不给就是普通尺子）, map v => 挪到哪, r 弧离原点几步, k 粗细几倍, col})：返回尺子量出来几度；A.mid 是写度数的地方
+VV.arc=(S,o)=>{
+  const F=o.frame,m=o.m||40,B=PG.bars(S,{group:o.group,n:m+2,size:o.size||.03,color:o.color===undefined?0xFFE9A8:o.color}),h=o.lift===undefined?.04:o.lift,A={B,deg:0,mid:V3(0,-99,0),
+    set(x,y,w={}){
+      const P=w.pull||[[1,0],[0,1]],a=VV.combine(P,x),b=VV.combine(P,y),map=w.map||(v=>v),r=w.r||1,z=(o.size||.03)*(w.k||1),t0=Math.atan2(a[1],a[0]);let d=Math.atan2(b[1],b[0])-t0;d=Math.atan2(Math.sin(d),Math.cos(d));
+      const at=(u,v)=>F.at(map(VV.sols(P,[u,v]).x),h),po=(t,q=r)=>at(q*Math.cos(t0+t),q*Math.sin(t0+t)),sq=Math.abs(Math.abs(d)-Math.PI/2)<1e-3;let e=0;A.deg=Math.abs(d)*180/Math.PI;
+      if(sq){const c=po(d/2,r*Math.SQRT2);B.set(e++,po(0),c,w.col,z);B.set(e++,c,po(d),w.col,z)}else for(let j=0;j<m;j++)B.set(e++,po(d*j/m),po(d*(j+1)/m),w.col,z);
+      B.end(e);A.mid.copy(po(d/2,r*(w.far||1.75)));return A.deg},
+    off(){B.end(0);A.mid.set(0,-99,0)}};
+  return A;
+};
+/* ---------- 系着数的绳子：两点之间拉一根，正中间写着多远 ---------- */
+// o：group、n 几根、size、cls。R.set(第几根, 从哪, 到哪, 写什么, {hot 亮不亮, up 数写高多少, col})；R.end(用了几根)
+VV.ropes=(S,o)=>{
+  const n=o.n||3,B=PG.bars(S,{group:o.group,n,size:o.size||.03}),L=[...Array(n)].map(()=>S.label('',V3(0,-99,0),{group:o.group,cls:o.cls||'eq'})),R={B,L,
+    set(i,a,b,t,w={}){const col=w.col===undefined?(w.hot?0x00F2A9:0x7C93B8):w.col;B.set(i,a,b,col,(o.size||.03)*(w.hot?2:1));const l=L[i],h=t===''||t===undefined?'':`<span style="color:${VV.hex(col)}">${t}</span>`;if(l.h!==h){l.h=h;l.el.innerHTML=h}l.p.copy(a).lerp(b,w.at===undefined?.5:w.at);l.p.y+=w.up===undefined?.3:w.up;if(!h)l.p.set(0,-99,0);return R},
+    end(k=n){B.end(k);for(let i=k;i<n;i++)L[i].p.set(0,-99,0);return R}};
+  return R;
+};
+
 /* ---------- 讲解面板里的东西 ---------- */
-// 推导板：o = {title, rows:[{t 式子（TeX）, s 一句话, l 左边, r 右边, ne 本来就不该相等}]}。左右两边各自算，相等才打勾
+// 推导板：o = {title, rows:[{t 式子（TeX）, s 一句话, l 左边, r 右边, ne 本来就不该相等, le 该是左边不超过右边}]}。左右两边各自算，对得上才打勾
 VV.proof=(el,o)=>{
   el.hidden=!o;if(!o)return;const d=el.querySelector('details'),open=d?d.open:false,key=JSON.stringify(o);if(el.dataset.k===key)return;el.dataset.k=key;
   const sh=v=>Array.isArray(v)?Array.isArray(v[0])?v.map(sh).join(' '):VV.fvec(v):VV.frac(v),df=(a,b)=>Array.isArray(a)?Math.max(...a.map((v,i)=>df(v,b[i]))):Math.abs(a-b);      // 数、一列数、一面墙都行
-  const li=o.rows.map(q=>{const ok=df(q.l,q.r)<1e-9;return `<li><div class="tx">${NV.tex(q.t)}</div>${q.s?`<p>${q.s}</p>`:''}<p class="lr"><span>左边 <b>${sh(q.l)}</b></span><span>右边 <b>${sh(q.r)}</b></span><em class="${ok!==!!q.ne?'ok':'no'}">${ok?'相等':'不相等'}</em></p></li>`}).join('');
+  const li=o.rows.map(q=>{const eq=df(q.l,q.r)<1e-9,ok=q.le?q.l<=q.r+1e-9:eq;return `<li><div class="tx">${NV.tex(q.t)}</div>${q.s?`<p>${q.s}</p>`:''}<p class="lr"><span>左边 <b>${sh(q.l)}</b></span><span>右边 <b>${sh(q.r)}</b></span><em class="${ok!==!!q.ne?'ok':'no'}">${q.le?eq?'正好相等':ok?'左边小':'左边大':ok?'相等':'不相等'}</em></p></li>`}).join('');
   if(d&&d.dataset.t===o.title){d.querySelector('ol').innerHTML=li;return}
   el.innerHTML=`<details${open?' open':''} data-t="${NV.esc(o.title)}"><summary><b>推导板</b><span>${NV.esc(o.title)}</span></summary><ol>${li}</ol></details>`;
 };

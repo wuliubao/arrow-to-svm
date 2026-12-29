@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>从一支箭头到支持向量机 第4层</title>
+<meta name="description" content="三只企鹅，哪两只最像？换一把尺子，答案就换一个。长短怎么算，点积中间塞一块矩阵，什么样的矩阵能当尺子，两只离多远，两支箭头夹几度。范数、内积、正定矩阵、距离、马氏距离、夹角、正交。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wuliubao/skills@nnviz--v1.1.0/plugins/nnviz/skills/nnviz-teaching-style/assets/nnviz.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wuliubao/coin-to-graph@655a2299c12aaeda599edd32feac415671906a13/pgviz/pgviz.css">
+<link rel="stylesheet" href="vecviz/vecviz.css">
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第4层：换把尺子</h1>
+<p>第3层把格子拉歪了。格子一歪，长短、远近、夹角都跟着变，得有把尺子来量。这一层讲尺子：长短怎么算，两处离多远，两支箭头夹几度。尺子不止一把，换一把，最像的两只企鹅就换了人。</p>
+<p class="bk"><b>对着书看：</b>3.1 范数，3.2 内积，3.3 长度和距离，3.4 角度和正交性</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div><div class="tally" id="tally" hidden></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key"><span data-key="peng">三只大的是 <i class="r" style="background:var(--a1)"></i>甲 <i class="r" style="background:var(--a2)"></i>乙 <i class="r" style="background:var(--a3)"></i>丙，小的是一起量过的另外 339 只。往右是鳍长，往里是体重。绳子画多长，就是照现在这把尺子量出来多远，最短的那根亮着。拖大企鹅，就换了它的尺寸；点一只小的，换它来当丙。</span><span data-key="ring" hidden>船停在原点，星星是要去的地方。亮圈上的每一处，离船都一样远；暗圈一圈是一步。箭头是这把尺子的走法，套一个环是一步。拖星星试试。</span><span data-key="ball" hidden>网是离船一样远的地方，正好碰着星星。箭头是这把尺子的走法。</span><span data-key="sq" hidden>往右那边的方块是蓝的，往前那边的是粉的，挪到斜边上，正好铺满。拖箭头的尖，三块方地跟着变。</span><span data-key="pair" hidden>墙上一行是一个方向：两支箭头在这个方向上的数，乘起来写在右边，再加到一起。二号落在蓝色那半边，点出来是正的；落在橙色那半边，是负的。</span><span data-key="mring" hidden>亮圈上的每一处，照这把尺子量，离船都一样远。墙上是塞在中间的那块矩阵，拧下面三个滑块就换一把。</span><span data-key="bowl" hidden>高低是每一处自己点自己的数，灰的平面是 0。金圈是正好得 1 的地方。红箭头是 (1, −1)，拖它换个方向看。</span><span data-key="pull" hidden>网是第3层那张，跟着动。亮圈上的每一处，照 M 这把尺子量，离船都一样远；格子拉到头，它就成了圆。</span><span data-key="ang" hidden><i class="r" style="background:var(--a1)"></i>一号 <i class="r" style="background:var(--a2)"></i>二号，尖都能拖。蓝色那半边和一号朝一边，点出来是正的；橙色那半边是负的。</span><span data-key="perp" hidden>两圈是照这把尺子量的 1 步、2 步，弧也是照它画的。把格子拉到头，看见的就是量出来的。</span><span data-key="para" hidden>白线是平行四边形的四条边，金线是两条对角线。右边的柱子一段是一个平方，看两根是不是一样高。拖 <i class="r" style="background:var(--a1)"></i>一号、<i class="r" style="background:var(--a2)"></i>二号的尖。</span><span data-key="short" hidden>亮着的那一片，绕到哪儿都不算绕路。拖中间那个点，或者点一下别处。</span><span data-key="fan" hidden>右边躺着的那支不动，别的 300 支是随便抓的，和它夹几度就画在几度。蓝的不到 90 度，橙的过了 90 度。尖上一格一格往外堆，堆得高的地方就是挤得多。</span>拖空白处转镜头，滚轮缩放。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span id="uA">甲和乙</span><output id="rA">—</output></div><div><span id="uB">甲和丙</span><output id="rB">—</output></div><div><span id="uC">乙和丙</span><output id="rC">—</output></div><div><span id="uD">最像的</span><output id="rD">—</output></div></div>
+    <div>
+      <label class="row" for="s0"><span id="u0">换到哪把</span><input type="range" id="s0" min="0" max="100" step="1" value="100"><output id="v0">—</output></label>
+      <div class="seg" id="segK" role="group" aria-label="换把尺子"><span>换把尺子</span><button type="button" data-k="0">原来的单位</button><button type="button" data-k="1">统一单位</button><button type="button" data-k="2">照平常怎么变</button></div>
+      <div class="seg" id="segP" role="group" aria-label="换把尺子"><span>换把尺子</span><button type="button" data-p="fly">直着飞</button><button type="button" data-p="king">只看最长的一边</button><button type="button" data-p="walk">横着竖着走</button></div>
+      <div class="seg" id="segA" role="group" aria-label="怎么拉"><span>怎么拉</span><button type="button" data-a="skew">拉歪</button><button type="button" data-a="long">横着拉长</button><button type="button" data-a="turn">转 90 度</button><button type="button" data-a="flat">压扁</button></div>
+    </div>
+    <div>
+      <div class="btns"><button type="button" class="pri" id="bGo">重放一遍</button><button type="button" id="bReset">放回原样</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="范数、内积、距离和夹角的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <div class="proof" id="proof" hidden></div>
+  <div class="coin" id="coin" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>量得出夹角吗</b>三把尺子都量得出长短，只有一把量得出夹角。画一个平行四边形，把对角线和边一比，就知道是哪把。</span><button type="button" data-try="para">设好这个场景</button></li>
+    <li><span><b>维数一高，都快垂直了</b>随便抓两支箭头，看夹几度。平地上几度都有；加到 1,000 维，几乎全挤在 90 度上。</span><button type="button" data-try="fan">设好这个场景</button></li>
+    <li><span><b>抄近路不会更远</b>绕到哪儿再过去，都不会比直接去更近。可是哪些地方“不算绕路”，三把尺子各有各的说法。</span><button type="button" data-try="short">设好这个场景</button></li>
+  </ol>
+  <p class="note">企鹅还是硬币课那 342 只，<a href="https://allisonhorst.github.io/palmerpenguins/" target="_blank" rel="noopener">帕尔默企鹅</a>，CC0。页面上的数都和 <code>ref/layer4.py</code> 对过。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>离原点一样远的圈</b><span>第5层找最近的地方，就是看圈长到多大才碰着。第15层，一片云的等高线也是这样一圈一圈的椭圆。</span></div>
+    <div><b>中间那块矩阵</b><span>第13层拿一只碗去贴一座山，第15层的云有多胖多斜，写的都是这样一块矩阵。</span></div>
+    <div><b>碗和马鞍</b><span>第8层开平方，开得动的就是碗。第13层分山底和山口，第18层靠它保证底只有一个。</span></div>
+    <div><b>照尺子重画</b><span>第8层从尺子倒着找拉法。第9层看一个圆拉成了什么样的椭圆。</span></div>
+    <div><b>点积和夹角</b><span>第5层照影子、挑互相垂直的基，第21层两两算企鹅有多像，都只用点积。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>离得近，不等于像</b>先问拿什么量的。同样三只企鹅，三把尺子挑出三对不一样的。</div>
+    <div><b>点积大，不一定方向近</b>可能只是箭头长。要比方向，得先除掉两支的长短。</div>
+    <div><b>垂直不是天生的</b>换把尺子，90 度能变成 60 度；本来不垂直的，也能变成正好垂直。</div>
+    <div><b>点积只是内积里的一种</b>中间塞的是 1、0、0、1，就是它。塞别的，只要对称、量谁都大于 0，照样是一把好尺子。</div>
+  </div>
+</div>
+<div class="names">
+  <h2>书上叫什么</h2>
+  <table>
+    <thead><tr><th>这一页说的</th><th>书上叫</th><th>英文</th></tr></thead>
+    <tbody>
+      <tr><td>守三条规矩的一种量长短的办法</td><td>范数</td><td>norm</td></tr>
+      <tr><td>横着竖着走</td><td>曼哈顿范数、ℓ₁</td><td>Manhattan norm</td></tr>
+      <tr><td>直着飞</td><td>欧几里得范数、ℓ₂</td><td>Euclidean norm</td></tr>
+      <tr><td>只看最长的一边</td><td>最大值范数、ℓ∞</td><td>max norm</td></tr>
+      <tr><td>绕路不会更近</td><td>三角不等式</td><td>triangle inequality</td></tr>
+      <tr><td>对应相乘，再加起来</td><td>点积</td><td>dot product</td></tr>
+      <tr><td>中间塞一块矩阵的点积</td><td>内积</td><td>inner product</td></tr>
+      <tr><td>两支各自都能拆开、都能放大</td><td>双线性</td><td>bilinear</td></tr>
+      <tr><td>配了一把尺子的空间</td><td>内积空间</td><td>inner product space</td></tr>
+      <tr><td>你量我、我量你一样，除了原点量谁都大于 0</td><td>对称正定矩阵</td><td>symmetric, positive definite</td></tr>
+      <tr><td>有的方向量出来是 0，但是没有负的</td><td>半正定</td><td>positive semidefinite</td></tr>
+      <tr><td>一减，再量长短</td><td>距离</td><td>distance</td></tr>
+      <tr><td>量两处多远的办法</td><td>度量</td><td>metric</td></tr>
+      <tr><td>照整群平常怎么一起变来量的距离</td><td>马氏距离</td><td>Mahalanobis distance</td></tr>
+      <tr><td>点积再大，大不过两支的长短相乘</td><td>柯西–施瓦茨不等式</td><td>Cauchy–Schwarz inequality</td></tr>
+      <tr><td>两支箭头差几度</td><td>夹角</td><td>angle</td></tr>
+      <tr><td>点出来是 0</td><td>正交</td><td>orthogonal</td></tr>
+      <tr><td>又垂直，长短又都是 1</td><td>标准正交</td><td>orthonormal</td></tr>
+      <tr><td>动完手，长短和夹角都没变</td><td>正交矩阵</td><td>orthogonal matrix</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>照着《机器学习的数学基础》（Deisenroth、Faisal、Ong）的章节往下走。带硬币的那几节，在《从一枚硬币到概率图》里讲过，点开直接到那一步。讲法、画面、例子和代码是重新写的。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/skills@nnviz--v1.1.0/plugins/nnviz/skills/nnviz-teaching-style/assets/nnviz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/skills@mvworld--v2.0.0/plugins/mvworld/skills/mvworld-env-style/assets/mvworld/mvworld.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/skills@pleintoon--v1.1.0/plugins/pleintoon/skills/pleintoon-render-style/assets/pleintoon/pleintoon.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/coin-to-graph@655a2299c12aaeda599edd32feac415671906a13/pgviz/pgviz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/skills@wireframe--v1.0.0/plugins/wireframe/skills/wireframe-render-style/assets/wireframe/wireframe.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/coin-to-graph@655a2299c12aaeda599edd32feac415671906a13/data/penguins.js"></script>
+<script src="vecviz/vecviz.js"></script>
+<script src="vecviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z),N=VV.num,Q=VV.frac,vec=VV.vec,fv=VV.fvec,hex=VV.hex,T=VV.tf,ROW=VV.ROW,NTH=VV.NTH,DIR=VV.DIR,COL=VV.COL,clamp=PG.clamp,TALL=PG.tall(),ICE=0xF0F9FF,RED=0xFB7185,GOLD=0xFFE9A8,POS=0x38BDF8,NEG=0xF97316,copy=o=>JSON.parse(JSON.stringify(o));
+const {cols,dot,norm,angle,add,lerp,combine,mul,pull}=VV,by=(v,k)=>v.map(q=>q*k),O2=[0,0],O3=[0,0,0],I2=[[1,0],[0,1]],sum=a=>a.reduce((s,v)=>s+v,0),rad=a=>a*Math.PI/180,cos=Math.cos,sin=Math.sin,mixM=(A,B,k)=>A.map((r,i)=>lerp(r,B[i],k));
+
+/* ---------- 算（和 ref/layer4.py 逐行对应） ---------- */
+const RULE={fly:{t:'直着飞',f:v=>norm(v)},king:{t:'只看最长的一边',f:v=>Math.max(...v.map(Math.abs))},walk:{t:'横着竖着走',f:v=>sum(v.map(Math.abs))}};      // 三种走法，三把尺子
+const road=(a,b,p)=>{                                                    // 照这种走法从 a 到 b：一段一段，[从哪, 到哪, 颜色, 几步]
+  const d=add(b,a,-1),z=v=>Math.abs(v)<1e-9;if(p==='fly')return z(norm(d))?[]:[[a,b,ICE,norm(d)]];const R=[];let c=a.slice(),r=d.slice();
+  if(p==='walk'){r.forEach((v,i)=>{if(z(v))return;const q=c.slice();q[i]=b[i];R.push([c,q,ROW[i],Math.abs(v)]);c=q});return R}
+  while(!r.every(z)){const on=r.map(v=>!z(v)),m=Math.min(...r.filter((_,i)=>on[i]).map(Math.abs)),s=r.map((v,i)=>on[i]?Math.sign(v)*m:0),q=add(c,s);R.push([c,q,on.filter(v=>v).length>1?ICE:ROW[on.indexOf(true)],m]);c=q;r=add(r,s,-1).map(v=>z(v)?0:v)}return R};      // 能斜着跨就斜着跨，剩下的再直着走
+const knob=(a,b,c)=>[[a,c],[c,b]],TRI=knob(3,1,0),sad=c=>knob(1,1,c),piv=M=>[M[0][0],M[1][1]-M[1][0]/M[0][0]*M[0][1]],qd=(M,v)=>dot(v,v,M);      // 横着算三倍；斜着那一格是 c；往下消，打头的两个数；自己点自己
+const GRID={skew:{t:'拉歪',M:[[2,-1],[1,1]]},long:{t:'横着拉长 1.73 倍',M:[[Math.sqrt(3),0],[0,1]]},turn:{t:'转 90 度',M:[[0,-1],[1,0]]},flat:{t:'压扁',M:[[1,-1],[1,-1]]}},tt=A=>mul(cols(A),A);      // tt：A 的几列两两点一下，就是一把尺子
+const BIRD=PG.data(),WHO=[251,38,83],NM=['甲','乙','丙'],PAIR=[[0,1],[0,2],[1,2]],PN=['甲和乙','甲和丙','乙和丙'],mean=L=>{const s=L[0].map(()=>0);L.forEach(r=>r.forEach((v,j)=>{s[j]+=v}));return s.map(v=>v/L.length)};
+const cov=L=>{const m=mean(L),S=m.map(()=>m.map(()=>0));L.forEach(r=>{const d=add(r,m,-1);d.forEach((a,i)=>d.forEach((b,j)=>{S[i][j]+=a*b}))});return S.map(r=>r.map(v=>v/L.length))},inv=M=>cols(M.map((_,i)=>VV.sols(M,M.map((_,j)=>+(i===j))).x)),dg=v=>v.map((q,i)=>v.map((_,j)=>i===j?q:0));
+const XY=BIRD.map(p=>[p.v[2],p.v[3]]),MU=mean(XY),S2=cov(XY),SD=[0,1].map(i=>Math.sqrt(S2[i][i])),RHO=S2[0][1]/SD[0]/SD[1],GG=Math.sqrt(1-RHO*RHO);      // 鳍长、体重：平均、怎么一起变、各自的散开
+const KIND=[{t:'原来的单位',M:I2,A:I2},{t:'统一单位',M:dg(SD.map(s=>1/(s*s))),A:dg(SD.map(s=>1/s))},{t:'照平常怎么变',M:inv(S2),A:[[1/SD[0],0],[-RHO/SD[0]/GG,1/SD[1]/GG]]}];      // M 是尺子；A 是照尺子重画：画出来多长，就是量出来多远
+const three=(M,W)=>PAIR.map(([i,j])=>norm(add(W[i],W[j],-1),M)),least=a=>a.indexOf(Math.min(...a)),ought=v=>MU[1]+S2[0][1]/S2[0][0]*(v[0]-MU[0]);      // 三对各离多远；最近的是哪一对；照鳍长算该有多重
+const four=(f,a,b)=>[f(add(a,b))**2,f(add(a,b,-1))**2,f(a)**2,f(b)**2],fair=q=>Math.abs(q[0]+q[1]-2*q[2]-2*q[3])<1e-9;      // 平行四边形：两条对角线、两种边，各自的平方
+const DIMS=[2,3,10,100,1000];
+const middle=(d,keep=.95,m=20000)=>{                                     // 随便两支箭头夹几度：中间 95% 落在哪两个角度之间
+  const g=[...Array(m+1)].map((_,i)=>i===0||i===m?+(d===2):sin(Math.PI*i/m)**(d-2)),c=[0];for(let i=1;i<=m;i++)c.push(c[i-1]+(g[i]+g[i-1])/2);const all=c[m];return [(1-keep)/2,(1+keep)/2].map(q=>{const w=q*all;let i=c.findIndex(v=>v>w);if(i<1)i=1;return 180/m*(i-1+(w-c[i-1])/(c[i]-c[i-1]))})},MID={},mid=d=>MID[d]||(MID[d]=middle(d));
+const FAN={},fan=(d,n=300)=>{if(!FAN[d]){const r=NV.rng(8+d),g=()=>[...Array(d)].map(()=>NV.gauss(r));FAN[d]=[...Array(n)].map(()=>{const a=g(),b=g();return angle(a,b)})}return FAN[d]};      // 真抽 300 对
+const free=(A,B)=>{                                                     // 只看最长的一边时，绕到哪儿都不算绕路的那一片：斜着摆的方框
+  const d=add(B,A,-1),a=d.map(Math.abs),g=d.map(v=>v<0?-1:1),L=Math.max(...a),s=Math.min(...a),k=(L+s)/2,z=(L-s)/2,E1=[g[0],0],E2=[0,g[1]],[m,n]=a[1]>a[0]?[E2,E1]:[E1,E2];return [A,add(A,add(m,n),k),B,add(A,add(m,n,-1),z)]};
+const HOME=[-3,-1],GOAL=[3,2],room_=p=>p==='fly'?[HOME,GOAL]:p==='walk'?[HOME,[GOAL[0],HOME[1]],GOAL,[HOME[0],GOAL[1]]]:free(HOME,GOAL);
+
+/* ---------- 现在的场景 ---------- */
+const DEF={t:2,w:WHO.map(i=>XY[i]),id:WHO,x:[3,4],y:[2,-1],p:'walk',r:null,sky:0,q:[2,1,2],two:0,s:1,a:3,b:1,c:0,e:2,v:[1,-1],A:'skew',g:3,d:1000,via:[-1,3]},cfg=copy(DEF);
+const B={},E={},S_=()=>X.S,dir=(az,el)=>PG.dir(sin(rad(az))*cos(rad(el)),sin(rad(el)),cos(rad(az))*cos(rad(el))),YAW=-35;
+const film=()=>E.film||(E.film=VV.film(null)),busy=()=>!!(E.film&&E.film.on),peng=()=>X.is(0)||X.is(6),knobs=()=>knob(cfg.a,cfg.b,cfg.c);
+const MN=()=>X.is(4)?sad(cfg.e):X.is(5)?tt(GRID[cfg.A].M):X.is(8)?knob(cfg.g,1,0):X.is(3)?knobs():I2;      // 这一步塞在中间的是哪块矩阵
+const normed=()=>X.is(1)||X.is('para')||X.is('short'),len=()=>{if(!normed()){const M=MN();return v=>{const q=qd(M,v);return q>0?Math.sqrt(q):0}}const m=E.mix;return m?v=>RULE[m[0]].f(v)*(1-m[2])+RULE[m[1]].f(v)*m[2]:RULE[cfg.p].f};      // 现在这把尺子；换尺子换到一半，是两把各算几成
+const sky=()=>X.is(1)&&!!cfg.sky,star=()=>sky()?cfg.q:cfg.x,rNow=()=>cfg.r===null?len()(star()):cfg.r;      // 圈长到几步；没动过就正好碰着星星
+const pulled=()=>X.is(5)?mixM(I2,GRID[cfg.A].M,cfg.s):X.is(8)?mixM(I2,pull(MN()),cfg.s):I2;      // 格子拉到这一刻
+const near=()=>Math.round(cfg.t),rest=()=>Math.abs(cfg.t-near())<.02;
+
+/* ---------- 写式子 ---------- */
+const tc=(i,t)=>`\\textcolor{${hex(COL[i])}}{${t}}`,vt=(v,i)=>{const t=`\\begin{bmatrix}${v.map(q=>T(q)).join('\\\\')}\\end{bmatrix}`;return i===undefined?t:tc(i,t)},ht=(v,i)=>{const t=`\\begin{bmatrix}${v.map(q=>T(q)).join('&')}\\end{bmatrix}`;return i===undefined?t:tc(i,t)},mt=W=>`\\begin{bmatrix}${W.map(r=>r.map(v=>T(v)).join('&')).join('\\\\')}\\end{bmatrix}`;
+const c_=(i,t)=>`<span style="color:${hex(typeof i==='number'&&i<3?COL[i]:i)}">${t}</span>`,sg_=v=>v<0?`(${T(v)})`:T(v),far_=(v,k)=>k?N(v):PG.th(v);      // far_：原来的单位写整数，别的写两位小数
+
+/* ---------- 步骤 ---------- */
+const again=()=>{E.dirty=true;X.refresh(true)},still=()=>{const s=X.sc();Object.assign(cfg,copy(DEF),copy(s.cfg||{}));E.mix=E.y=null};      // 动画放完停下来的样子
+const run=(L,end=still)=>{E.settle=end;film().run(L,()=>{const f=E.settle;E.settle=null;if(f)f();again()})};
+const go_=(k,a,b,d,w={})=>Object.assign({d,f:v=>{cfg[k]=a+(b-a)*v},off:()=>{cfg[k]=b}},w),set_=(f,gap=0)=>({d:0,on:()=>{f();again()},gap}),swap=(p,q,d=1.8,gap=.8)=>({d,on:()=>{E.mix=[p,q,0];again()},f:v=>{E.mix=[p,q,v]},off:()=>{E.mix=null;cfg.p=q;again()},gap});      // 一把尺子慢慢变成另一把
+const box=(L,w)=>()=>PG.fit(S_(),[...pins(E.fl.F,typeof L==='function'?L():L),...(w?[(E.wm[w]||E.wp[w]).box]:[])],dir(TALL?0:-3,14),TALL?{l:.05,r:.1,t:.07,b:.04}:{l:.02,r:.02,t:.04,b:.03}),ringPins=r=>[[r,0],[-r,0],[0,r],[0,-r]];
+const air=(k,az,el,m={})=>()=>PG.fit(S_(),B[k],dir(az,el),TALL?Object.assign({l:.05,r:.05,t:.05,b:.05},m):Object.assign({l:.025,r:.025,t:.05,b:.04},m.wide));
+const birds=()=>PG.fit(S_(),TALL?B.peng[E.look==null?near():E.look]:[...B.peng[E.look==null?near():E.look],B.tab],TALL?PG.dir(.02,.86,1):PG.dir(.05,.78,1),TALL?{l:.16,r:.08,t:.06,b:.07}:{l:.06,r:.02,t:.05,b:.06});
+const rule3=()=>[0,1,2].map(k=>{const d=three(KIND[k].M,cfg.w),m=least(d);return {say:`${KIND[k].t}：${d.map((v,i)=>i===m?`<b>${PN[i]} ${far_(v,k)}</b>`:`${PN[i]} ${far_(v,k)}`).join('，')}`}});
+const step_=(a,b,d,gap=0)=>go_('t',a,b,d,{on:()=>{E.look=b;if(X.S)X.S.fly(birds(),d)},gap}),tour=[{d:0,on:()=>{cfg.t=0;E.look=0;if(X.S)X.S.fly(birds());again()},gap:1.8},step_(0,1,2.6,1.7),step_(1,2,2.8)];      // 换一把尺子，镜头也跟着换个取景
+const STEPS=[
+{t:'全程总览',on:()=>['peng','crowd','trio',...(TALL?[]:['tab'])],cfg:{},code:['load','kind','far'],key:'peng',cam:birds,
+ pre:()=>{cfg.t=0},play:()=>run(tour),
+ d:'三只企鹅，甲、乙、丙，哪两只最像？两两拉一根绳，看哪根最短。直接拿毫米和克来量，体重一家独大，企鹅站成一列纵队，最像的是甲和乙。两个尺寸各自统一单位，队伍散开了，最像的变成乙和丙。再照这群企鹅平常怎么一起变来量，乙跑到了最边上，最像的又成了甲和丙。企鹅还是那三只，换的只是尺子。这一层就讲尺子是什么，怎么换。',
+ f:rule3,
+ fw:'这一层讲四件事：长短怎么算，什么样的矩阵能当尺子，两处离多远，两支箭头夹几度。'},
+{t:'三把尺子',on:()=>sky()?['room','ball','ship','star']:['flat','ring','ship','star'],cfg:{},code:['norm','rule'],key:()=>sky()?'ball':'ring',own:'sky',cam:()=>sky()?air('ball',0,18,{wide:{l:.06,r:.06}})():box([...ringPins(7.3),[0,8.2],[8.6,0]])(),
+ pre:()=>{cfg.p='fly';cfg.r=0},play:()=>run([set_(()=>{cfg.p='fly';cfg.r=0},.6),go_('r',0,5,2.6,{off:()=>{cfg.r=null},gap:1}),swap('fly','king',1.8,1),swap('king','walk',2)]),
+ d:'星星在右 3、前 4。离船多远，要看怎么走。直着飞，5 步。斜着跨一格也只算一步，那就先斜着跨 3 步，再直着走 1 步，一共 4 步，等于只看最长的一边。只许横着竖着走，3 加 4，要 7 步。离船一样远的地方连成一圈，飞的是圆，会斜着跨的是正方形，横竖走的是菱形。三把都好用，因为都守三条规矩：放大几倍，长短就是几倍；绕路不会更近；除了原点，到哪儿都大于 0。守这三条的，叫范数。',
+ f:()=>{const x=star(),a=x.map(v=>`|${T(v)}|`);return [`\\lVert x\\rVert_2 = \\sqrt{${x.map(v=>`${sg_(v)}^2`).join('+')}} = ${T(RULE.fly.f(x))}`,`\\lVert x\\rVert_\\infty = \\max(${a.join(',')}) = ${T(RULE.king.f(x))}`,`\\lVert x\\rVert_1 = ${a.join('+')} = ${T(RULE.walk.f(x))}`]},
+ proof:()=>{const f=RULE[cfg.p].f,x=star(),y=x.length>2?[1,-1,1]:[2,-1],k=-1.5;return {title:`${RULE[cfg.p].t}，三条规矩都守得住`,rows:[
+  {t:'\\lVert k\\,x\\rVert = |k|\\,\\lVert x\\rVert',s:`放大几倍，长短就是几倍，倒过来走也一样长。k 随便拿 ${N(k)}`,l:f(by(x,k)),r:Math.abs(k)*f(x)},
+  {t:'\\lVert x+y\\rVert \\le \\lVert x\\rVert + \\lVert y\\rVert',s:`分两段走，不会比直接去更近。y 随便拿 ${vec(y)}`,l:f(add(x,y)),r:f(x)+f(y),le:1},
+  {t:'\\lVert 0\\rVert = 0',s:'原点离自己是 0，别处都大于 0',l:f(x.map(()=>0)),r:0},
+  {t:'\\lVert x\\rVert_\\infty \\le \\lVert x\\rVert_2 \\le \\lVert x\\rVert_1',s:'同一处，只看最长的一边最近，横竖走最远，直着飞在中间。先看前一半',l:RULE.king.f(x),r:RULE.fly.f(x),le:1},
+  {t:'\\lVert x\\rVert_2 \\le \\lVert x\\rVert_1',s:'再看后一半。所以三个圈一个套一个',l:RULE.fly.f(x),r:RULE.walk.f(x),le:1}]}},
+ coin:[['layer3-ridge.html#s3','第3层第 3、4 步：圆的围栏、菱形的围栏，各把分量挡在哪儿']],
+ fw:'第5层找一张平面上离得最近的地方，就是看圈长到多大才碰着它。'},
+{t:'点积',on:()=>['flat','w2',...(cfg.two?['half']:['sq'])],cfg:{},code:['dot','len'],key:()=>cfg.two?'pair':'sq',own:'two',cam:()=>box(()=>cfg.two?ringPins(5.2):[...squarePins(),...(TALL?[[8.4,0]]:[])],'w2')(),
+ pre:()=>{cfg.s=0},play:()=>run([set_(()=>{cfg.s=0},1.1),go_('s',0,1,4.2)]),
+ d:'两支箭头，往右的乘往右的，往前的乘往前的，再加起来，得到一个数，这叫点积。拿一号自己点自己：3 × 3 加 4 × 4，25。画出来是两块方地，往右那边 9 块砖，往前那边 16 块，挪到斜边上，正好铺满 5 乘 5 的一大块。所以 25 开平方得 5，就是直着飞的长短，长短从点积里来。两支不一样的也能点，得数有正有负，第 7 步再看它说的是什么。',
+ f:()=>{const x=cfg.x,y=cfg.two?cfg.y:x,n=cfg.two?'y':'x';return [`x\\cdot ${n} = ${x.map((v,i)=>`${sg_(v)}\\times ${sg_(y[i])}`).join(' + ')} = ${T(dot(x,y))}`,`\\lVert x\\rVert = \\sqrt{x\\cdot x} = \\sqrt{${T(dot(x,x))}} = ${T(norm(x))}`]},
+ proof:()=>{const x=cfg.x,y=cfg.y,z=[1,2],k=-1.5;return {title:'点积守的几条规矩',rows:[
+  {t:'x\\cdot y = y\\cdot x',s:`谁点谁都一样。y 是 ${fv(y)}`,l:dot(x,y),r:dot(y,x)},
+  {t:'(x+y)\\cdot z = x\\cdot z + y\\cdot z',s:`先接起来再点，和各点各的再加，一样。z 随便拿 ${vec(z)}`,l:dot(add(x,y),z),r:dot(x,z)+dot(y,z)},
+  {t:'(k\\,x)\\cdot y = k\\,(x\\cdot y)',s:`一支放大几倍，得数也放大几倍。k 随便拿 ${N(k)}。两支各自都守这两条，叫双线性`,l:dot(by(x,k),y),r:k*dot(x,y)},
+  {t:'0 \\le x\\cdot x',s:'自己点自己是几个平方加起来，除了原点都大于 0',l:0,r:dot(x,x),le:1}]}},
+ fw:'第5层照影子，第21层两两算企鹅有多像，来来回回算的都是点积。'},
+{t:'中间塞块矩阵',on:['flat','ring','ship','star','w3'],cfg:{},code:['dotm','mat3'],key:'mring',own:'knob',cam:box(()=>{const f=len(),r=rNow(),P=[...Array(24)].map((_,i)=>{const d=[cos(i*Math.PI/12),sin(i*Math.PI/12)];return by(d,Math.min(8.5,r/Math.max(f(d),1e-6)))});return [...P,[0,Math.max(...P.map(p=>p[1]))+.4],[4.2,0]]},'w3'),
+ pre:()=>{cfg.a=1},play:()=>run([set_(()=>{cfg.a=1},1.2),go_('a',1,3,3.2)]),
+ d:'点积里，往右一格和往前一格一样要紧。想让横着的更要紧，就在两支箭头中间塞一块矩阵：横着的算三倍，竖着的照旧。这样一量，(3, 4) 从 5 步变成了 6.56 步。离船一样远的圈也变了：横着走费劲，圈在横的方向就瘪下去，成了一个椭圆。这样的量法叫内积，点积是其中最普通的一种，中间塞的是 1、0、0、1。拧一拧那三个数，斜着的不是 0，椭圆就斜过来。',
+ f:()=>{const M=knobs(),x=cfg.x;return ['\\langle x,y\\rangle = x^\\top M\\,y',`\\lVert x\\rVert^2 = ${ht(x)}${mt(M)}${vt(x)} = ${T(qd(M,x))}`,`\\lVert x\\rVert = ${T(norm(x,M))}`]},
+ proof:()=>{const M=knobs(),x=cfg.x,y=[2,-1],z=[1,2],[[a,c],[,b]]=M;return {title:'塞了矩阵，规矩一条没丢',rows:[
+  {t:'x^\\top M\\,y = a\\,x_1y_1 + c\\,(x_1y_2 + x_2y_1) + b\\,x_2y_2',s:`乘开来看：横着的算 ${N(a)} 倍，竖着的算 ${N(b)} 倍，一横一竖搭着的算 ${N(c)} 倍。y 随便拿 ${vec(y)}`,l:dot(x,y,M),r:a*x[0]*y[0]+c*(x[0]*y[1]+x[1]*y[0])+b*x[1]*y[1]},
+  {t:'M_{12} = \\langle e_1,e_2\\rangle',s:'墙上每一格，是两根轴拿这把尺子互相一点',l:M,r:I2.map(p=>I2.map(q=>dot(p,q,M)))},
+  {t:'x^\\top M\\,y = y^\\top M\\,x',s:'谁点谁都一样，因为 M 沿着对角线两边是对称的',l:dot(x,y,M),r:dot(y,x,M)},
+  {t:'\\langle x+y,\\,z\\rangle = \\langle x,z\\rangle + \\langle y,z\\rangle',s:`先接起来再点，和各点各的再加，还是一样。z 拿 ${vec(z)}`,l:dot(add(x,y),z,M),r:dot(x,z,M)+dot(y,z,M)}]}},
+ fw:'第13层拿碗去贴一座山，第15层量一片云有多胖多斜，中间塞的都是这样一块矩阵。'},
+{t:'谁能当尺子',on:['bowl','w4'],cfg:{},code:['pd'],key:'bowl',own:'pd',cam:()=>PG.fit(S_(),[...B.bowl,E.wm.w4.box],dir(0,TALL?16:15),TALL?{l:.05,r:.05,t:.05,b:.04}:{l:.03,r:.02,t:.05,b:.03}),
+ pre:()=>{cfg.e=0},play:()=>run([set_(()=>{cfg.e=0},1.2),go_('e',0,1,2.8,{gap:1.3}),go_('e',1,2,2.8)]),
+ d:'随便一块矩阵可当不了尺子。把每一处自己点自己的数画成高低，普通尺子是一只碗，除了碗底，哪儿都比 0 高。现在拧斜着的那一格。拧到 1，碗漏了，顺着 (1, −1) 是一条沟，走多远量出来都是 0。再拧到 2，沟陷到了地底下，成了马鞍，(1, −1) 量出来是 −2，哪有长短的平方是负的。除了原点，量谁都大于 0，这叫正定。你量我、我量你还得一样，所以要对称。又对称又正定的，才能当尺子。',
+ f:()=>{const c=cfg.e,v=cfg.v;return [`x^\\top M x = x_1^2 ${c<0?'-':'+'} ${T(Math.abs(2*c))}\\,x_1x_2 + x_2^2`,`${ht(v)}${mt(sad(c))}${vt(v)} = ${T(qd(sad(c),v))}`]},
+ proof:()=>{const c=cfg.e,M=sad(c),v=cfg.v,L=VV.cuts(M,2,{up:false,div:false}),U=L.length?L[L.length-1].M:M,W=[[1,1],[0,1]];return {title:'消一遍，就知道是不是碗',rows:[
+  {t:'x^\\top M x = (x_1 + c\\,x_2)^2 + (1-c^2)\\,x_2^2',s:`配成两个平方。前一个不会是负的，就看后一个前面的 ${T(1-c*c).replace('-','−')} 是正是负。x 是 ${fv(v)}`,l:qd(M,v),r:(v[0]+c*v[1])**2+(1-c*c)*v[1]**2},
+  {t:'M \\to \\begin{bmatrix}1&c\\\\0&1-c^2\\end{bmatrix}',s:'第1层的往下消，打头的两个数，正好就是那两个平方前面的数。全是正的，才是碗',l:[U[0][0],U[1][1]],r:piv(M)},
+  {t:'(1,-1)\\,M\\,(1,-1)^\\top = 2-2c',s:'c 越大，这个方向越低：到 1 是一条沟，过了 1 就到了地底下',l:qd(M,[1,-1]),r:2-2*c},
+  {t:'x^\\top W y = y^\\top W x',s:'不对称的也不行。W 是 1、1、0、1，(1, 0) 量 (0, 1) 得 1，倒过来得 0',l:dot([1,0],[0,1],W),r:dot([0,1],[1,0],W),ne:1}]}},
+ fw:'第8层给矩阵开平方，开得动的就是碗。第13层分山底和山口，第18层靠它保证底只有一个。'},
+{t:'拉歪就是换尺子',on:()=>['flat','net','ring','ship','star','w5'],cfg:{x:[2,1]},code:['dotm','grid'],key:'pull',cam:()=>box(()=>{const A=GRID[cfg.A].M;return [...K4.map(v=>combine(A,v)),...K4,...ringPins(4.6),...(TALL?[[7,0]]:[])]},'w5')(),
+ pre:()=>{cfg.s=0},play:()=>run([set_(()=>{cfg.s=0},1.6),go_('s',0,1,3.4)]),
+ d:()=>`第3层把格子拉歪，${cfg.A==='skew'?'(2, 1) 就跑到了 (3, 3)':'每一处都挪了地方'}。先不拉，用一把特别的尺子去量，和拉完以后用普通尺子量，得数一模一样。这把尺子是 AᵀA：A 的两列，自己点自己、互相点，填进四格。没拉的时候，离船一样远的圈是个椭圆；一拉，正好成了圆。所以换把尺子，和把格子拉歪，是同一件事。要是只转一转，填出来还是 1、0、0、1，尺子没变，这样的矩阵叫正交矩阵。压扁的当不了尺子，丢掉的方向量出来是 0。`,
+ f:()=>{const A=GRID[cfg.A].M,x=cfg.x;return [`A = ${mt(A)},\\quad M = A^\\top A = ${mt(tt(A))}`,`\\sqrt{x^\\top M x} = ${T(norm(x,tt(A)))},\\quad \\lVert A x\\rVert = ${T(norm(combine(A,x)))}`]},
+ proof:()=>{const A=GRID[cfg.A].M,M=tt(A),x=cfg.x,y=[1,-1],C=cols(A),ok=VV.rank(A)>1;return {title:'两种量法，为什么一样',rows:[
+  {t:'(A x)\\cdot(A y) = x^\\top A^\\top A\\,y',s:`拉完再点，把 A 挪到中间并到一起，就是塞了一块 AᵀA。y 随便拿 ${vec(y)}`,l:dot(combine(A,x),combine(A,y)),r:dot(x,y,M)},
+  {t:'M_{ij} = a_i\\cdot a_j',s:`墙上四格，是 A 的两列 ${fv(C[0])}、${fv(C[1])} 两两点一下`,l:M,r:C.map(p=>C.map(q=>dot(p,q)))},
+  {t:'\\lVert A x\\rVert = \\sqrt{x^\\top M x}',s:'自己点自己再开平方，长短也就一样',l:norm(combine(A,x)),r:norm(x,M)},
+  ok?{t:"A'^\\top A' = M",s:`反过来，给一把尺子，也找得到一块把格子拉成它的矩阵，比如 ${pull(M).map(r=>vec(r)).join('、')}。怎么找，第8层讲`,l:tt(pull(M)),r:M}:{t:'(1,1)\\,M\\,(1,1)^\\top = 0',s:'压扁的不行：(1, 1) 被压没了，量出来是 0，所以它只算半正定',l:qd(M,[1,1]),r:0}]}},
+ fw:'第8层的开平方，就是拿到 M，倒着找 A。第9层看一个圆拉成了什么样的椭圆。'},
+{t:'哪两只最像',on:()=>['peng','crowd','trio',...(TALL?[]:['tab'])],cfg:{},code:['load','kind','far'],key:'peng',cam:birds,
+ pre:()=>{cfg.t=0},play:()=>run(tour),
+ d:'一减，再量长短，就是两处的距离。用原来的单位，体重差几百克，鳍长只差几十毫米，全听体重的。统一单位，是把每个尺寸除以自己的散开。可是鳍长的企鹅本来就重：照鳍长算，甲该有 5,100 克，丙该有 3,709 克，它俩都轻了一点；乙该有 3,361 克，却有 4,650 克，342 只里数它最怪。照整群平常怎么一起变来量，就把散开写成一块矩阵，求逆，塞在中间，这叫马氏距离。画面上，格子也跟着斜了过来。',
+ f:()=>['d(x,y) = \\sqrt{(x-y)^\\top M\\,(x-y)}',...rule3()],
+ proof:()=>{const k=near(),{M,A}=KIND[k],[a,b,c]=cfg.w,d=(p,q)=>norm(add(p,q,-1),M);return {title:`${KIND[k].t}，算不算距离`,rows:[
+  {t:'d(x,x) = 0',s:'自己离自己是 0，别的都大于 0',l:d(a,a),r:0},
+  {t:'d(x,y) = d(y,x)',s:'甲看乙，乙看甲，一样远',l:d(a,b),r:d(b,a)},
+  {t:'d(x,z) \\le d(x,y) + d(y,z)',s:'从甲到丙，拐到乙那儿再过去，不会更近。守住这三条的，叫度量',l:d(a,c),r:d(a,b)+d(b,c),le:1},
+  {t:'\\lVert A(x-y)\\rVert = \\sqrt{(x-y)^\\top M (x-y)}',s:'画面照着 A 重画过，所以绳子画多长，就是量出来多远。拿甲和丙对一下',l:norm(combine(A,add(a,c,-1))),r:d(a,c)}]}},
+ coin:[['layer8-near.html#s3','第8层第 3 步：不统一单位，按最近的 5 只来猜品种，会多错几十只']],
+ fw:'第15层，一片云在这儿有多厚，看的就是离中心的马氏距离。'},
+{t:'夹角',on:['flat','half','arc','w7'],cfg:{x:[3,1],y:[1,3],two:1},code:['ang'],key:'ang',own:'long',cam:box(ringPins(4.6),'w7'),
+ pre:()=>{E.y=turn_(9)},play:()=>run([set_(()=>{E.y=turn_(9)},.6),{d:2.2,f:v=>{E.y=turn_(9+81*v)},gap:.9},{d:2,f:v=>{E.y=turn_(90+72*v)},gap:.7},{d:2.2,f:v=>{E.y=turn_(162-108.869898*v)}}]),
+ d:'点积里还藏着方向。除掉两支的长短，剩下的只和夹角有关，是它的余弦。朝一边，点出来是正的；正好垂直，是 0；对着干，是负的。把二号拉长一倍，点积也翻一倍，夹角一度没变，所以点积大，不一定方向近。点积再大，也大不过两支的长短相乘，这叫柯西–施瓦茨不等式，有它守着，余弦才不会超过 1。点积是 0 的两支叫正交；长短再都是 1，就叫标准正交。',
+ f:()=>{const x=cfg.x,y=yNow();return ['\\cos\\omega = \\dfrac{x\\cdot y}{\\lVert x\\rVert\\,\\lVert y\\rVert}',`= \\dfrac{${T(dot(x,y))}}{${T(norm(x))}\\times ${T(norm(y))}} = ${T(dot(x,y)/norm(x)/norm(y))}`]},
+ proof:()=>{const x=cfg.x,y=cfg.y,k=2;return {title:'夹角为什么能从点积里拿出来',rows:[
+  {t:'\\lVert x-y\\rVert^2 = \\lVert x\\rVert^2 + \\lVert y\\rVert^2 - 2\\,x\\cdot y',s:'两个尖离多远，乘开来就这三样。点积越大，离得越近',l:norm(add(x,y,-1))**2,r:dot(x,x)+dot(y,y)-2*dot(x,y)},
+  {t:'x\\cdot y = \\lVert x\\rVert\\,\\lVert y\\rVert\\cos\\omega',s:'和中学的余弦定理一对，剩下的就是余弦。这里的夹角是拿两支各自的朝向一减量出来的',l:dot(x,y),r:norm(x)*norm(y)*cos(Math.atan2(y[1],y[0])-Math.atan2(x[1],x[0]))},
+  {t:'|x\\cdot y| \\le \\lVert x\\rVert\\,\\lVert y\\rVert',s:'柯西–施瓦茨：正好相等的时候，两支在一条线上',l:Math.abs(dot(x,y)),r:norm(x)*norm(y),le:1},
+  {t:'\\omega(x,\\,2y) = \\omega(x,\\,y)',s:'二号拉长一倍，上面翻倍，下面也翻倍，夹角不变',l:angle(x,by(y,k)),r:angle(x,y)}]}},
+ fw:'第5层专挑互相垂直、长短是 1 的箭头当基，要几份，点一下就知道。'},
+{t:'垂直也会变',on:['flat','net','ring','arc','w3'],cfg:{x:[1,1],y:[1,-1],two:1},code:['ang','angm'],key:'perp',own:'g',cam:box(()=>[[3.6,0],[-3.6,0],[0,3.1],[0,-3.1]],'w3'),
+ pre:()=>{cfg.s=0},play:()=>run([set_(()=>{cfg.s=0},1.6),go_('s',0,1,3.2)]),
+ d:'(1, 1) 和 (1, −1)，用普通尺子量，正好垂直。换上横着算三倍的那把：两支都是 2 步长，互相一点也是 2，余弦是一半，夹角就成了 60 度。照这把尺子把格子拉一下，横着拉长 1.73 倍，画面上看见的真就是 60 度。反过来，(1, 1) 和 (1, −3) 本来差 116.6 度，拿这把尺子量，倒正好垂直。所以一说垂直，先问用的是哪把尺子。',
+ f:()=>{const M=MN(),{x,y}=cfg;return ['\\cos\\omega = \\dfrac{x^\\top M\\,y}{\\sqrt{x^\\top M\\,x}\\,\\sqrt{y^\\top M\\,y}}',`= \\dfrac{${T(dot(x,y,M))}}{${T(norm(x,M))}\\times ${T(norm(y,M))}},\\quad \\omega = ${T(angle(x,y,M))}^\\circ`]},
+ proof:()=>{const M=MN(),A=pull(M),{x,y}=cfg,g=cfg.g,z=[1,-g];return {title:'量出来的，和拉完看见的',rows:[
+  {t:'x^\\top M\\,y = (A x)\\cdot(A y)',s:'第 5 步说过，塞一块 M，和先拉一下再点，是一回事',l:dot(x,y,M),r:dot(combine(A,x),combine(A,y))},
+  {t:'\\omega_M(x,y) = \\omega(A x,\\,A y)',s:`所以夹角也一样。横着拉长 ${N(Math.sqrt(g))} 倍以后，画面上看见的就是它`,l:angle(x,y,M),r:angle(combine(A,x),combine(A,y))},
+  {t:`(1,1)\\,M\\,(1,${T(-g)})^\\top = 0`,s:`本来差 ${N(angle([1,1],z),1)} 度的这两支，拿这把尺子量，正好垂直`,l:dot([1,1],z,M),r:0},
+  {t:'\\lVert x+z\\rVert^2 = \\lVert x\\rVert^2 + \\lVert z\\rVert^2',s:'垂直的两支，勾股定理照样管用，只是三条边都得拿这把尺子量',l:norm(add([1,1],z),M)**2,r:norm([1,1],M)**2+norm(z,M)**2}]}},
+ fw:'第5层的影子要垂直着照下来，换把尺子，影子就换个地方。'}
+];
+const yNow=()=>E.y||cfg.y,turn_=a=>{const x=cfg.x,t=Math.atan2(x[1],x[0])+rad(a);return by([cos(t),sin(t)],Math.sqrt(10))},K4=[[2,2],[-2,2],[-2,-2],[2,-2]];      // turn_：离一号几度的地方，二号还是那么长
+const told4=q=>`${N(q[0]+q[1])} ${fair(q)?'等于':'不等于'} ${N(2*(q[2]+q[3]))}`;
+const EXPS={
+para:{t:'量得出夹角吗',no:1,step:7,on:['flat','para'],cfg:{x:[3,1],y:[1,2],p:'fly',two:1},code:()=>['norm','para'],key:'para',cam:()=>PG.fit(S_(),[...pins(E.fl.F,[[4.7,0],[-1.2,0],[0,3.9],[0,-1.5]]),B.para],dir(TALL?0:-3,14),TALL?{l:.05,r:.1,t:.08,b:.04}:{l:.03,r:.03,t:.05,b:.04}),
+ play:()=>run([set_(()=>{cfg.p='fly'},1.6),swap('fly','king',1.6,1.5),swap('king','walk',1.8,1.5),swap('walk','fly',1.4)]),
+ d:'普通尺子下，平行四边形两条对角线的平方加起来，总等于四条边的平方加起来。这一个，对角线是 25 和 5，四条边是两个 10、两个 5，两边都是 30。换成只看最长一边的，20 对 26；横着竖着走的，58 对 50，都对不上。随便抓 1,000 个来试，直着飞的个个对得上，横竖走的只有 268 个，只看最长一边的只有 179 个。守得住这一条的尺子，从长短就能倒推出点积，夹角才有得说。守不住的，量得出远近，量不出夹角。',
+ f:()=>{const q=four(RULE[cfg.p].f,cfg.x,cfg.y);return ['\\lVert x+y\\rVert^2 + \\lVert x-y\\rVert^2','= 2\\lVert x\\rVert^2 + 2\\lVert y\\rVert^2\\ \\text{？}',`${q.map((v,i)=>i<2?T(v):`2\\times ${T(v)}`).slice(0,2).join(' + ')} ${fair(q)?'=':'\\ne'} ${q.slice(2).map(v=>`2\\times ${T(v)}`).join(' + ')}`]},
+ proof:()=>{const f=RULE[cfg.p].f,{x,y}=cfg,q=four(f,x,y),ok=fair(q),z=[1,-1],g=(a,b)=>{const w=four(f,a,b);return (w[0]-w[1])/4},fl=cfg.p==='fly';return {title:'从长短倒推出点积',rows:[
+  {t:'\\lVert x{+}y\\rVert^2{+}\\lVert x{-}y\\rVert^2 = 2\\lVert x\\rVert^2{+}2\\lVert y\\rVert^2',s:'平行四边形这一条',l:q[0]+q[1],r:2*(q[2]+q[3]),...(ok?{}:{ne:1})},
+  {t:'\\langle x,y\\rangle = \\tfrac14\\left(\\lVert x+y\\rVert^2 - \\lVert x-y\\rVert^2\\right)',s:fl?'两条对角线的平方差四分之一，正好是点积':'照这个式子硬推，也能推出一个数，和点积比一比',l:g(x,y),r:dot(x,y),...(Math.abs(g(x,y)-dot(x,y))<1e-9?{}:{ne:1})},
+  {t:'\\langle x+y,\\,z\\rangle = \\langle x,z\\rangle + \\langle y,z\\rangle',s:`推出来的这个数，守不守先接后点的规矩？z 拿 ${vec(z)}`,l:g(add(x,y),z),r:g(x,z)+g(y,z),...(Math.abs(g(add(x,y),z)-g(x,z)-g(y,z))<1e-9?{}:{ne:1})}]}},
+ fw:'所以往后要用到方向的地方，影子、转动、主成分，用的全是从点积来的尺子。'},
+fan:{t:'维数一高，都快垂直了',no:2,step:7,on:['fan'],cfg:{},code:()=>['fan'],key:'fan',own:'dim',cam:()=>PG.fit(S_(),B.fan,dir(0,TALL?4:5),TALL?{l:.03,r:.03,t:.05,b:.05}:{l:.03,r:.03,t:.05,b:.05}),
+ pre:()=>{cfg.d=2},play:()=>run([set_(()=>{cfg.d=2},1.4),...[[2,3],[3,10],[10,100],[100,1000]].map(([a,b])=>({d:1.9,on:()=>{E.mix=[a,b,0];again()},f:v=>{E.mix=[a,b,v]},off:()=>{E.mix=null;cfg.d=b;again()},gap:.9}))]),
+ d:'平地上随便抓两支箭头，夹几度都一样常见。到了天上，95% 落在 18 度到 162 度之间。维数再往上加，就全往 90 度挤：100 维，落在 78.7 到 101.3 度；1,000 维，86.4 到 93.6 度。离一支箭头 θ 度的那些方向，排成一圈，圈的半径是 sin θ，90 度那圈最大。每多一维就再乘一遍 sin θ，别的圈越乘越小，最后几乎只剩正中间那一圈。所以维数一高，随便拿两样东西来点，夹角都快是直角，单看这个说明不了什么。',
+ f:()=>{const [a,b]=mid(cfg.d);return ['\\text{夹 } \\theta \\text{ 度的有多少}\\ \\propto\\ (\\sin\\theta)^{d-2}',{say:`<b>${PG.th(cfg.d)}</b> 维：95% 落在 <b>${N(a,1)}</b> 到 <b>${N(b,1)}</b> 度`}]},
+ coin:[['layer8-near.html#s7','第8层第 7 步：尺寸一多，最近的和最远的差不多远，就没有附近了']],
+ fw:'第21层的企鹅只有四个尺寸，还不用操这个心。'},
+short:{t:'抄近路不会更远',no:3,step:1,on:['flat','short','ship','star'],cfg:{p:'walk'},code:()=>['norm','short'],key:'short',cam:box(()=>[[5.2,0],[-5,0],[0,5],[0,-3.6]]),
+ play:()=>run([set_(()=>{cfg.p='fly'},1.7),swap('fly','king',1.6,1.5),swap('king','walk',1.8)]),
+ d:'从船到星星，中间拐到别处再过去，总不会比直接去更近，三把尺子都守这条规矩，叫三角不等式。可是什么叫“不算绕路”，三把各有说法。直着飞，只有正好在那条线上，才不算绕。横着竖着走，只要不出这个方框，怎么拐都一样远。只看最长的一边，不算绕路的是一个斜着摆的方框。拖着中间那个点，走进走出试试。',
+ f:()=>{const f=RULE[cfg.p].f,a=f(add(GOAL,HOME,-1)),b=f(add(cfg.via,HOME,-1)),c=f(add(GOAL,cfg.via,-1));return ['d(x,z) \\le d(x,y) + d(y,z)',`${T(a)} ${Math.abs(b+c-a)<1e-9?'=':'<'} ${T(b)} + ${T(c)}`]},
+ fw:'第5层找最近的地方，靠的也是这条：拐了弯，就不会是最近的。'}
+};
+
+/* ---------- 代码面板 ---------- */
+const py=v=>String(+v.toFixed(6)),dl=v=>Math.abs(v)<5e-10?'0':String(+v.toFixed(4)).replace('-','−'),rl=r=>r.map(dl).join(' '),li=v=>`[${v.map(py).join(', ')}]`,ar=v=>`np.array(${li(v)})`,mat=W=>`np.array([${W.map(li).join(', ')}])`,rows=W=>W.map(rl).join('；');
+function code(){
+  const L=[],put=(k,c,m,v)=>L.push([c,m,v,k]),st=X.exp||X.cur,gap=()=>put('imp',''),imp=(...a)=>{a.forEach(t=>put('imp',t));gap()};
+  const tool=(n=3)=>{put('dotm','def dot(x, y, M=None): return x @ y if M is None else x @ M @ y','# M 就是尺子，不给就是普通的点积');if(n>1)put('dotm','def norm(x, M=None): return math.sqrt(dot(x, x, M))','# 自己点自己，再开平方');if(n>2){put('ang','def angle(x, y, M=None):','# 除掉长短，剩下的是余弦');put('ang','    k = dot(x, y, M) / norm(x, M) / norm(y, M)');put('ang','    return math.degrees(math.acos(max(-1, min(1, k))))')}gap()};
+  const kinds=()=>{put('norm','def fly(v): return math.sqrt(v @ v)','# 直着飞');put('norm','def king(v): return abs(v).max()','# 斜着跨也算一步，只看最长的一边');put('norm','def walk(v): return abs(v).sum()','# 横着竖着走');gap()};
+  const solve_=()=>{[['def solve(A, b):','# 第1层写的'],['    A, x = np.array(A, float), np.array(b, float)',''],['    n = len(A)',''],['    for i in range(n):',''],['        p = i + abs(A[i:, i]).argmax()',''],['        A[[i, p]], x[[i, p]] = A[[p, i]], x[[p, i]]',''],['        for j in range(i + 1, n):',''],['            k = A[j, i] / A[i, i]',''],['            A[j] -= k * A[i];  x[j] -= k * x[i]',''],['    for i in reversed(range(n)):',''],['        x[i] = (x[i] - A[i, i+1:] @ x[i+1:]) / A[i, i]',''],['    return x',''],['def inv(A): return solve(A, np.eye(len(A)))','']].forEach(([c,m])=>put('solve',c,m));gap()};
+  if(peng()){
+    const own=cfg.w.every((v,i)=>norm(add(v,XY[WHO[i]],-1))<1e-9);imp('import math','import numpy as np');solve_();tool(2);
+    put('load',"url = 'https://wuliubao.github.io/coin-to-graph/data/penguins.csv'");put('load',"d = np.genfromtxt(url, delimiter=',', skip_header=1, dtype=str);  d = d[d[:, 5] != 'NA']",'# 342 只');put('load','X = d[:, 4:6].astype(float)','# 鳍长、体重。四个尺寸全用上是 2:6，挑出来的还是这三对');
+    put('load',own?'a, b, c = X[[251, 38, 83]]':`a, b, c = ${mat(cfg.w)}`,'# 甲、乙、丙');put('load','print(a, b, c)',`# → ${rows(cfg.w)}`,1);gap();
+    put('kind','D = X - X.mean(0)');put('kind','S = D.T @ D / len(X)','# 平常怎么一起变：对角线是各自的散开，另一格是搭着变多少');put('kind','R = [np.eye(2), np.diag(1 / np.diag(S)), inv(S)]','# 三把尺子：原来的单位，统一单位，照平常怎么变');gap();
+    put('far','for M in R:');put('far','    print(norm(a - b, M), norm(a - c, M), norm(b - c, M))',`# 甲乙 甲丙 乙丙 → ${KIND.map(k=>three(k.M,cfg.w).map(v=>N(v)).join(' ')).join('；')}`,1);return L;
+  }
+  if(st===1){
+    const x=star(),y=x.length>2?[1,-1,1]:[2,-1],k=-1.5,F=Object.keys(RULE);imp('import math','import numpy as np');kinds();put('norm',`x = ${ar(x)}`,'# 星星在哪');put('norm','print(fly(x), king(x), walk(x))',`# 离船几步 → ${rl(F.map(p=>RULE[p].f(x)))}`,1);gap();
+    put('rule',`y, k = ${ar(y)}, ${k}`,'# 随便拿一处，随便放大几倍');put('rule','for f in (fly, king, walk):');put('rule','    print(f(k * x), abs(k) * f(x))',`# 放大几倍就长几倍，两边一样 → ${F.map(p=>rl([RULE[p].f(by(x,k)),Math.abs(k)*RULE[p].f(x)])).join('；')}`,1);put('rule','    print(f(x + y), f(x) + f(y))',`# 分两段走不会更近，左边不超过右边 → ${F.map(p=>rl([RULE[p].f(add(x,y)),RULE[p].f(x)+RULE[p].f(y)])).join('；')}`,1);return L;
+  }
+  if(st===2){
+    const x=cfg.x,y=cfg.y,z=[1,2];imp('import math','import numpy as np');put('dot','def dot(x, y): return sum(a * b for a, b in zip(x, y))','# 对应相乘，再加起来，就是 x @ y');gap();put('dot',`x, y = ${ar(x)}, ${ar(y)}`);put('dot','print(dot(x, x), dot(x, y))',`# 自己点自己，和二号点 → ${rl([dot(x,x),dot(x,y)])}`,1);put('len','print(math.sqrt(dot(x, x)))',`# 开平方，就是长短 → ${dl(norm(x))}`,1);gap();
+    put('dot',`z = ${ar(z)}`,'# 随便拿一支');put('dot','print(dot(x + y, z), dot(x, z) + dot(y, z))',`# 先接再点，各点各的再加 → ${rl([dot(add(x,y),z),dot(x,z)+dot(y,z)])}`,1);return L;
+  }
+  if(st===3){
+    const M=knobs(),x=cfg.x,y=[2,-1];imp('import math','import numpy as np');tool(2);put('mat3',`M = ${mat(M)}`,'# 塞在中间的');put('mat3',`x, y = ${ar(x)}, ${ar(y)}`);put('mat3','print(norm(x), norm(x, M))',`# 普通尺子量，这把尺子量 → ${rl([norm(x),norm(x,M)])}`,1);put('mat3','print(norm(np.array([1, 0]), M), norm(np.array([0, 1]), M))',`# 往右一格、往前一格，各算几步 → ${rl([norm([1,0],M),norm([0,1],M)])}`,1);put('mat3','print(dot(x, y, M), dot(y, x, M))',`# 谁点谁都一样 → ${rl([dot(x,y,M),dot(y,x,M)])}`,1);return L;
+  }
+  if(st===4){
+    const c=cfg.e,v=cfg.v,E_=[...new Set([0,1,2,c])].sort((a,b)=>a-b);imp('import numpy as np');put('pd','def first(M):','# 第1层的往下消：打头的两个数');put('pd','    return M[0, 0], M[1, 1] - M[1, 0] / M[0, 0] * M[0, 1]');gap();put('pd',`v = ${ar(v)}`,'# 往这个方向看');put('pd',`for c in ${li(E_)}:`,'# 斜着的那一格');put('pd','    M = np.array([[1, c], [c, 1]])');put('pd','    print(v @ M @ v, *first(M))',`# 自己点自己，打头的两个数 → ${E_.map(q=>rl([qd(sad(q),v),...piv(sad(q))])).join('；')}`,1);put('pd','    print(min(first(M)) > 0)',`# 全是正的才能当尺子，1 是 0 否 → ${E_.map(q=>+(Math.min(...piv(sad(q)))>1e-12)).join(', ')}`,1);return L;
+  }
+  if(st===5){
+    const A=GRID[cfg.A].M,M=tt(A),x=cfg.x,f=cfg.A==='long'?'np.diag([3 ** .5, 1])':mat(A);imp('import math','import numpy as np');tool(2);put('grid',`A = ${f}`,`# 怎么拉：${GRID[cfg.A].t}`);put('grid','M = A.T @ A','# A 的两列两两点一下');put('grid','print(M)',`# 就是这把尺子 → ${rows(M)}`,1);put('grid',`x = ${ar(x)}`);put('grid','print(norm(x, M))',`# 不拉，拿 M 量 → ${dl(norm(x,M))}`,1);put('grid','print(norm(A @ x))',`# 拉完，拿普通尺子量，一样 → ${dl(norm(combine(A,x)))}`,1);
+    if(VV.rank(A)<2)put('grid','print(norm(np.array([1, 1]), M))','# 压没了的方向，量出来是 0 → 0',1);return L;
+  }
+  if(st===7||st===8){
+    const M=MN(),{x}=cfg,y=st===7?yNow():cfg.y;imp('import math','import numpy as np');tool();put('ang',`x, y = ${ar(x)}, ${ar(y)}`);
+    if(st===7){put('ang','print(dot(x, y), norm(x), norm(y))',`# 点积，两支的长短 → ${rl([dot(x,y),norm(x),norm(y)])}`,1);put('ang','print(angle(x, y))',`# 夹几度 → ${dl(angle(x,y))}`,1);put('ang','print(dot(x, 2 * y), angle(x, 2 * y))',`# 二号拉长一倍：点积翻倍，夹角没变 → ${rl([2*dot(x,y),angle(x,by(y,2))])}`,1);return L}
+    const g=cfg.g,z=[1,-g];put('angm',`M = np.diag([${py(g)}, 1])`,`# 横着的算 ${N(g)} 倍`);put('angm','print(angle(x, y), angle(x, y, M))',`# 普通尺子，这把尺子 → ${rl([angle(x,y),angle(x,y,M)])}`,1);put('angm',`A = np.diag([math.sqrt(${py(g)}), 1])`,'# 照这把尺子把格子拉一下');put('angm','print(angle(A @ x, A @ y))',`# 拉完看见的就是它 → ${dl(angle(combine(pull(M),x),combine(pull(M),y)))}`,1);put('angm',`p, q = np.array([1, 1]), ${ar(z)}`,'# 本来不垂直的两支');put('angm','print(angle(p, q), angle(p, q, M))',`# 换了尺子，正好垂直 → ${rl([angle([1,1],z),angle([1,1],z,M)])}`,1);return L;
+  }
+  if(st==='para'){
+    const {x,y}=cfg;imp('import math','import numpy as np');kinds();put('para',`x, y = ${ar(x)}, ${ar(y)}`);put('para','for f in (fly, king, walk):');put('para','    print(f(x + y) ** 2 + f(x - y) ** 2, 2 * f(x) ** 2 + 2 * f(y) ** 2)',`# 两条对角线，四条边 → ${Object.keys(RULE).map(p=>{const q=four(RULE[p].f,x,y);return rl([q[0]+q[1],2*(q[2]+q[3])])}).join('；')}`,1);put('para','print((fly(x + y) ** 2 - fly(x - y) ** 2) / 4, x @ y)',`# 直着飞的，从长短倒推出点积 → ${rl([dot(x,y),dot(x,y)])}`,1);return L;
+  }
+  if(st==='fan'){
+    imp('import numpy as np');put('fan','t = np.linspace(0, np.pi, 20001)','# 和一支箭头夹多少，从 0 度到 180 度');put('fan',`for d in ${li(DIMS)}:`,'# 几维');put('fan','    p = np.sin(t) ** (d - 2)','# 夹这么多的有多少');put('fan','    c = (np.cumsum(p) - p / 2) / p.sum()','# 从 0 度数到这儿，占了几成');put('fan','    print(np.degrees(np.interp([.025, .975], c, t)).round(1))',`# 中间 95% 从几度到几度 → ${DIMS.map(d=>mid(d).map(v=>N(v,1)).join(' ')).join('；')}`,1);return L;
+  }
+  const {via}=cfg;imp('import math','import numpy as np');kinds();put('short',`a, b, z = ${ar(HOME)}, ${ar(via)}, ${ar(GOAL)}`,'# 船，中间拐去的地方，星星');put('short','for f in (fly, king, walk):');put('short','    print(f(z - a), f(b - a) + f(z - b))',`# 直接去，拐一下再去 → ${Object.keys(RULE).map(p=>{const f=RULE[p].f;return rl([f(add(GOAL,HOME,-1)),f(add(via,HOME,-1))+f(add(GOAL,via,-1))])}).join('；')}`,1);return L;
+}
+const two_=()=>({n:4,used:peng()?[1]:X.is(4)?[1]:[]});
+
+/* ---------- 讲解面板里的按钮 ---------- */
+const sg=(l,a,q,c)=>`<div class="seg" role="group" aria-label="${l}"><span>${l}</span>${a.map(([v,t])=>`<button type="button" data-${q}="${v}" class="${v===c?'on':''}">${t}</button>`).join('')}</div>`,rg=(i,l,a,b,s,c)=>`<label class="row" for="${i}"><span${c?` class="${c}"`:''}>${l}</span><input type="range" id="${i}" min="${a}" max="${b}" step="${s}"><output id="${i}v"></output></label>`;
+const own={
+  sky:()=>sg('在哪儿',[['0','平地上'],['1','天上']],'sky',String(cfg.sky)),
+  two:()=>sg('和谁点',[['0','自己'],['1','二号']],'two',String(cfg.two)),
+  knob:()=>rg('oA','横着的算几倍',1,4,.25)+rg('oB','竖着的算几倍',1,4,.25)+rg('oC','斜着的那一格',-.8,.8,.1),
+  pd:()=>sg('斜着的那一格',[['0','0'],['0.5','0.5'],['1','1'],['2','2']],'e',String(cfg.e)),
+  long:()=>sg('二号',[['1','原来那么长'],['2','拉长一倍']],'long',Math.abs(norm(cfg.y)-2*Math.sqrt(10))<1e-9?'2':Math.abs(norm(cfg.y)-Math.sqrt(10))<1e-9?'1':''),
+  g:()=>rg('oV','横着的算几倍',.25,4,.25),
+  dim:()=>sg('几维',DIMS.map(d=>[String(d),PG.th(d)]),'d',String(cfg.d))
+};
+
+/* ---------- 读数和控件 ---------- */
+const pct=v=>Math.round(v*100)+'%',deg=v=>`${N(v)}°`,keep=()=>{E.mix=E.y=null},full=()=>X.is(5)?VV.rank(GRID[cfg.A].M)>1:Math.min(...piv(MN()))>1e-9;      // full：这块矩阵能不能当尺子
+const rel=()=>{const x=cfg.x,y=yNow(),a=(Math.atan2(y[1],y[0])-Math.atan2(x[1],x[0]))*180/Math.PI;return (a+360)%360};
+const slider=()=>peng()?{t:'换到哪把',lo:0,hi:200,v:cfg.t*100,o:rest()?`第 ${near()+1} 把`:'正在换',f:v=>{cfg.t=v/100}}:X.is(1)||X.is(3)?{t:'圈长到几步',lo:0,hi:110,v:rNow()*10,o:`${N(rNow(),1)} 步`,f:v=>{cfg.r=v/10}}:X.is(2)&&!cfg.two?{t:'挪过去几成',lo:0,hi:100,v:cfg.s*100,o:pct(cfg.s),f:v=>{cfg.s=v/100}}:X.is(4)?{t:'斜着的',lo:-200,hi:200,step:5,v:cfg.e*100,o:N(cfg.e),f:v=>{cfg.e=v/100}}:X.is(5)||X.is(8)?{t:'拉到几成',lo:0,hi:100,v:cfg.s*100,o:pct(cfg.s),f:v=>{cfg.s=v/100}}:X.is(7)?{t:'二号转到',lo:0,hi:360,v:rel(),o:deg(+rel().toFixed(1)),f:v=>{const x=cfg.x,t=Math.atan2(x[1],x[0])+rad(v);cfg.y=by([cos(t),sin(t)],norm(cfg.y))}}:null;      // 每一步的滑块管什么
+const cycle=[set_(()=>{cfg.p='fly'},1.2),swap('fly','king',1.6,1.2),swap('king','walk',1.8,.6)];
+const GO=()=>peng()?['三把挨个换一遍',tour]:X.is(1)?['让圈长一遍',[go_('r',0,len()(star()),2.6,{off:()=>{cfg.r=null}})]]:X.is(2)?cfg.two?null:['把砖挪一遍',[set_(()=>{cfg.s=0},.6),go_('s',0,1,4.2)]]:X.is(3)?['让圈长一遍',[go_('r',0,len()(star()),2.6,{off:()=>{cfg.r=null}})]]:X.is(4)?['从碗拧成马鞍',[set_(()=>{cfg.e=0},.6),go_('e',0,1,2.6,{gap:1}),go_('e',1,2,2.6)]]:X.is(5)||X.is(8)?['拉一遍',[set_(()=>{cfg.s=0},.7),go_('s',0,1,3)]]:X.is(7)?['转一圈',spin_()]:X.is('fan')?['从 2 维加到 1,000 维',null]:['三把挨个换一遍',cycle];
+const spin_=()=>{const a=rel(),n=norm(cfg.y),t0=Math.atan2(cfg.x[1],cfg.x[0]),y0=cfg.y.slice();return [{d:6,f:v=>{const t=t0+rad(a+360*v);E.y=by([cos(t),sin(t)],n)},off:()=>{E.y=null;cfg.y=y0}}]};
+const side7=v=>Math.abs(v)<1e-9?'正好垂直':v>0?'朝一边':'对着干';
+function status(){
+  const st=X.exp||X.cur;
+  if(peng()){if(!rest())return `正在从“${KIND[Math.floor(cfg.t)].t}”换到“${KIND[Math.ceil(cfg.t)].t}”，企鹅的尺寸一个没变。`;const k=near(),d=three(KIND[k].M,cfg.w),m=least(d),r=[...d].sort((a,b)=>a-b);const [p,q]=PAIR[m],o=cfg.w.map(v=>v[1]-ought(v)),say=i=>`${NM[i]}${o[i]<0?'轻':'重'}了 ${PG.th(Math.abs(o[i]))} 克`;return `<b>最像的是${PN[m]}</b>，${far_(r[0],k)}${k?' 步':''}。${k===2?`照鳍长该有的体重，${[0,1,2].map(say).join('，')}。`:k===1?`一步，鳍长是 ${N(SD[0],1)} 毫米，体重是 ${PG.th(SD[1])} 克。`:'克和毫米混在一起加，体重大出一截，全听它的。'}`}
+  if(st===1){const x=star(),p=cfg.p,d=len()(x),r=rNow();if(E.mix)return `从“${RULE[E.mix[0]].t}”换成“${RULE[E.mix[1]].t}”，星星没动，步数变了。`;if(Math.abs(r-d)>1e-6)return `圈长到 ${N(r,1)} 步，${r<d?'还没碰着星星':'已经把星星圈进来了'}。`;const L=road(x.map(()=>0),x,p);return `${RULE[p].t}，到 ${fv(x)} <b>一共 ${N(d)} 步</b>${p==='king'&&L.length>1?`：斜着跨 ${L.filter(q=>q[2]===ICE).map(q=>N(q[3])).join('、')}，再直着走 ${N(L[L.length-1][3])}`:p==='walk'?`：${L.map(q=>N(q[3])).join(' 加 ')}`:''}。圈正好碰着星星。`}
+  if(st===2){const x=cfg.x,y=cfg.y;if(cfg.two){const d=dot(x,y);return `往右的 ${N(x[0])} 乘 ${N(y[0])}，往前的 ${N(x[1])} 乘 ${N(y[1])}，加起来 <b>${N(d)}</b>，${Math.abs(d)<1e-9?'正好垂直':d>0?'二号和一号大致朝一边':'二号和一号大致对着'}。`}return `${N(x[0]**2)} 加 ${N(x[1]**2)}，是 <b>${N(dot(x,x))}</b>，开平方，一号长 <b>${N(norm(x))}</b>。`}
+  if(st===3){const M=knobs(),x=cfg.x,d=norm(x,M),r=rNow();if(Math.abs(r-d)>1e-6)return `圈长到 ${N(r,1)} 步，${r<d?'还没碰着星星':'已经把星星圈进来了'}。`;return `到星星 ${fv(x)}，普通尺子量 ${N(norm(x))} 步，这把尺子量 <b>${N(d)} 步</b>。往右一格算 ${N(Math.sqrt(cfg.a))} 步，往前一格算 ${N(Math.sqrt(cfg.b))} 步。`}
+  if(st===4){const c=cfg.e,v=cfg.v,q=qd(sad(c),v),k=Math.abs(c);return `${k<1-1e-9?'<b>一只碗</b>，除了原点都比 0 高，能当尺子。':k<1+1e-9?`<b>一条沟</b>，沿着 (1, ${c>0?'−1':'1'}) 走多远都是 0，当不了尺子，只算半正定。`:`<b>一个马鞍</b>，(1, ${c>0?'−1':'1'}) 那边陷到了地底下，当不了尺子。`}${fv(v)} 自己点自己，得 ${N(q)}。`}
+  if(st===5){const A=GRID[cfg.A].M,M=tt(A),x=cfg.x,y=combine(A,x);return VV.rank(A)<2?`压扁了，(1, 1) 量出来是 0 步，<b>当不了尺子</b>。`:`不拉，拿 M 量 ${fv(x)}，<b>${N(norm(x,M))} 步</b>。拉完到了 ${fv(y)}，拿普通尺子量，也是 <b>${N(norm(y))} 步</b>。${cfg.A==='turn'?'尺子还是普通的那把。':''}`}
+  if(st===7){const x=cfg.x,y=yNow(),d=dot(x,y);return `点积 ${N(d)}，两支长 ${N(norm(x))} 和 ${N(norm(y))}，<b>夹 ${N(angle(x,y),1)} 度</b>，${side7(+d.toFixed(9))}。`}
+  if(st===8){const M=MN(),{x,y}=cfg,a=angle(x,y),b=angle(x,y,M),v=pulled(),s=angle(combine(v,x),combine(v,y));return `普通尺子量 ${N(a,1)} 度，这把尺子量 <b>${N(b,1)} 度</b>。画面上现在看着是 ${N(s,1)} 度${cfg.s>1-1e-9?'，和这把尺子说的一样':''}。`}
+  if(st==='para'){const m=E.mix;if(m)return `从“${RULE[m[0]].t}”换成“${RULE[m[1]].t}”。`;const q=four(RULE[cfg.p].f,cfg.x,cfg.y),ok=fair(q);return `${RULE[cfg.p].t}：对角线 ${N(q[0])} 加 ${N(q[1])}，四条边 2 × ${N(q[2])} 加 2 × ${N(q[3])}，${told4(q)}。${cfg.p==='fly'?'<b>怎么拖都相等。</b>':ok?'<b>这一个碰巧相等</b>，拖一下就不等了。':'<b>对不上。</b>'}`}
+  if(st==='fan'){const m=E.mix;if(m)return `从 ${PG.th(m[0])} 维换到 ${PG.th(m[1])} 维，扇子${m[1]>m[0]?'越收越拢':'慢慢打开'}。`;const [a,b]=mid(cfg.d),v=fan(cfg.d);return `${PG.th(cfg.d)} 维，抓了 300 对，<b>${v.filter(q=>Math.abs(q-90)<10).length} 对</b>离 90 度不到 10 度。照算，95% 落在 ${N(a,1)} 到 ${N(b,1)} 度。`}
+  if(E.mix)return `从“${RULE[E.mix[0]].t}”换成“${RULE[E.mix[1]].t}”。`;const f=RULE[cfg.p].f,a=f(add(GOAL,HOME,-1)),b=f(add(cfg.via,HOME,-1))+f(add(GOAL,cfg.via,-1));return `${RULE[cfg.p].t}：直接去 ${N(a)} 步，拐到 ${fv(cfg.via)} 再去 ${N(b)} 步，${b-a<1e-9?'<b>一样远，不算绕路</b>':`<b>多走 ${N(b-a)} 步</b>`}。`;
+}
+function ui(){
+  const kk=X.sc().key,key=typeof kk==='function'?kk():kk,st=X.exp||X.cur,put=(k,t,v)=>{$('#u'+k).textContent=t;$('#r'+k).textContent=v};$$('[data-key]').forEach(e=>{e.hidden=e.dataset.key!==key});
+  if(peng()){const k=near(),d=three(KIND[k].M,cfg.w),r=rest();PN.forEach((t,i)=>put('ABC'[i],t,r?far_(d[i],k):'…'));put('D','最像的',r?PN[least(d)]:'…')}
+  else if(st===1){const x=star(),L={fly:'直着飞',king:'只看最长的',walk:'横着竖着走'},o=Object.keys(L).filter(p=>p!==cfg.p);put('A',E.mix?'正在换尺子':L[cfg.p],`${N(len()(x),E.mix?1:2)} 步`);o.forEach((p,i)=>put('BC'[i],L[p],N(RULE[p].f(x))));put('D','圈长到',`${N(rNow(),1)} 步`)}
+  else if(st===2){const x=cfg.x,y=cfg.y;if(cfg.two){put('A','点积',N(dot(x,y)));put('B','往右的相乘',N(x[0]*y[0]));put('C','往前的',N(x[1]*y[1]));put('D','朝哪边',side7(dot(x,y)))}else{put('A','自己点自己',N(dot(x,x)));put('B','开平方',N(norm(x)));put('C','往右的',N(x[0]**2));put('D','往前的',N(x[1]**2))}}
+  else if(st===3){const M=knobs(),x=cfg.x;put('A','这把尺子量',N(norm(x,M)));put('B','普通尺子量',N(norm(x)));put('C','开平方前',N(qd(M,x)));put('D','圈长到',`${N(rNow(),1)} 步`)}
+  else if(st===4){const c=cfg.e,v=cfg.v;put('A',`${fv(v)} 点自己`,N(qd(sad(c),v)));put('B','消完，打头的',`1, ${N(1-c*c)}`);put('C','斜着的',N(c));put('D','能当尺子吗',full()?'能':'不能')}
+  else if(st===5){const A=GRID[cfg.A].M,x=cfg.x;put('A','不拉，拿 M 量',N(norm(x,tt(A))));put('B','拉完，普通尺子',N(norm(combine(A,x))));put('C','拉到',pct(cfg.s));put('D','能当尺子吗',full()?'能':'不能')}
+  else if(st===7){const x=cfg.x,y=yNow(),d=dot(x,y);put('A','夹角',`${N(angle(x,y),1)}°`);put('B','点积',N(d));put('C','余弦',N(d/norm(x)/norm(y)));put('D','朝哪边',side7(+d.toFixed(9)))}
+  else if(st===8){const M=MN(),{x,y}=cfg,v=pulled();put('A','这把尺子量',`${N(angle(x,y,M),1)}°`);put('B','普通尺子量',`${N(angle(x,y),1)}°`);put('C','互相一点',N(dot(x,y,M)));put('D','看着是',`${N(angle(combine(v,x),combine(v,y)),1)}°`)}
+  else if(st==='para'){const q=four(len(),cfg.x,cfg.y),a=q[0]+q[1],b=2*(q[2]+q[3]);put('A','两条对角线',N(a));put('B','四条边',N(b));put('C','相差',N(Math.abs(a-b)));put('D','量得出夹角吗',E.mix?'…':cfg.p==='fly'?'能':'不能')}
+  else if(st==='fan'){const [a,b]=mid(cfg.d),v=fan(cfg.d);put('A','95% 落在',`${N(a,1)}° 到 ${N(b,1)}°`);put('B','近乎垂直',`${v.filter(q=>Math.abs(q-90)<10).length} / 300`);put('C','几维',PG.th(cfg.d));put('D','平均',`${N(sum(v)/300,1)}°`)}
+  else{const f=len(),a=f(add(GOAL,HOME,-1)),b=f(add(cfg.via,HOME,-1))+f(add(GOAL,cfg.via,-1));put('A','直接去',`${N(a)} 步`);put('B','拐一下再去',`${N(b)} 步`);put('C','多走',N(b-a));put('D','算绕路吗',b-a<1e-9?'不算':'算')}
+  $('#segK').hidden=!peng();$('#segP').hidden=!normed();$('#segA').hidden=st!==5;
+  $$('[data-k]').forEach(b=>b.classList.toggle('on',peng()&&rest()&&+b.dataset.k===near()));$$('[data-p]').forEach(b=>b.classList.toggle('on',!E.mix&&b.dataset.p===cfg.p));$$('[data-a]').forEach(b=>b.classList.toggle('on',b.dataset.a===cfg.A));
+  const e=$('#s0'),q=slider();e.closest('label').hidden=!q;e.disabled=!q;if(q){$('#u0').textContent=q.t;if(e.min!==String(q.lo)||e.max!==String(q.hi)||e.step!==String(q.step||1)){e.min=q.lo;e.max=q.hi;e.step=q.step||1}if(document.activeElement!==e||busy())e.value=q.v;$('#v0').textContent=q.o}
+  const g=GO();$('#bGo').hidden=!g;if(g)$('#bGo').textContent=g[0];
+  $('#status').innerHTML=status();const s=X.sc();VV.proof($('#proof'),s.proof?s.proof():null);VV.coin($('#coin'),s.coin);sync();queueMicrotask(sync);
+}
+function sync(){
+  const set=(i,v,t)=>{const e=$('#'+i);if(!e)return;if(document.activeElement!==e||busy())e.value=v;$('#'+i+'v').textContent=t===undefined?N(v):t};
+  set('oA',cfg.a);set('oB',cfg.b);set('oC',cfg.c);set('oV',cfg.g);
+}
+function inset(){}
+
+/* ---------- 3D ---------- */
+const far=V3(0,-99,0),pins=(F,L)=>L.map(v=>{const p=F.at(v);return PG.b3(p.x,p.x,p.y,p.y,p.z,p.z)}),txt=(l,t)=>{if(l.h!==t){l.h=t;l.el.innerHTML=t}},HI=.03,zoom=()=>X.is(8)?.75:1;      // HI：箭头离地多高；zoom：镜头凑得近的步骤，箭头画细一点
+const N2=v=>N(v,busy()?1:2),SC=TALL?1.05:1.4,CELL=[10,500],LOW=[170,2500];         // 企鹅图：一步画多长；格子一格是 10 毫米、500 克，从哪儿起
+const MAPS=KIND.map((k,i)=>{const s=i?SC:SC*4.5/3600,A=k.A.map(r=>by(r,s)),P=XY.map(v=>combine(A,add(v,MU,-1))),c=[0,1].map(j=>(Math.min(...P.map(p=>p[j]))+Math.max(...P.map(p=>p[j])))/2);return {A,c}});
+const HAS=new Set(XY.map(v=>v.map((q,j)=>Math.floor((q-LOW[j])/CELL[j])).join())),edgeAt=(j,v)=>{const i=Math.round((v-LOW[j])/CELL[j]);let m=99;HAS.forEach(k=>{const c=k.split(',').map(Number);if(c[j]===i||c[j]===i-1)m=Math.min(m,c[1-j])});const w=LOW[1-j]+CELL[1-j]*(m>90?0:m);return j?[w,v]:[v,w]};      // 哪些格子里有企鹅；刻度贴着这些格子的边写
+const lay=t=>{const i=clamp(Math.floor(t),0,1),f=clamp(t-i,0,1),A=mixM(MAPS[i].A,MAPS[i+1].A,f),c=lerp(MAPS[i].c,MAPS[i+1].c,f);return {A,c,go:v=>add(combine(A,add(v,MU,-1)),c,-1),back:p=>add(VV.sols(A,add(p,c)).x,MU)}};      // 尺寸怎么摆到地上，地上一处又是什么尺寸
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:-7,maxParticles:60,particleSize:.05});MV.view(S,'raised',{fov:30});S.grid.visible=false;E.film=VV.film(S);const lb=(g,cls,t='')=>S.label(t,[0,-99,0],{group:g,cls});
+  // 平地
+  const K=E.fl=VV.field(S,{group:'flat',u:TALL?.42:.8,mid:TALL?[0,1.9,0]:[0,0,0],w:8,h:7,net:2,netGroup:'net',n:14,tags:5,r:TALL?.045:.062}),F=K.F;E.rg=VV.rings(S,{group:'ring',frame:F,n:13,size:TALL?.018:.024});E.rl=lb('ring','eq');E.ac=VV.arc(S,{group:'arc',frame:F,size:TALL?.035:.045});E.al=lb('arc','st');
+  E.hf=[POS,NEG].map(c=>VV.sheet(S,{group:'half',n:40,color:c,opacity:.17,order:1}));E.hb=PG.bars(S,{group:'half',n:1,size:.022,color:0x94A3B8});E.ht=[0,1].map(()=>lb('half','st'));
+  // 三块方地和 25 块砖
+  E.qs=[ROW[0],ROW[1],COL[0]].map(c=>VV.sheet(S,{group:'sq',n:2,color:c,opacity:.12,order:1}));E.qb=PG.bars(S,{group:'sq',n:90,size:.014});E.ql=[0,1,2].map(()=>lb('sq','n6'));E.tl=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),VV.mat(),64);E.tl.frustumCulled=false;for(let i=0;i<64;i++)E.tl.setColorAt(i,NV.colors().ice);E.tl.count=0;S.add('sq',E.tl);
+  const wall=(g,n,rhs,o)=>VV.wall(S,Object.assign({group:g,z:TALL?0:3,cell:TALL?1.05:1.0,rows:2,n,rhs,names:DIR.slice(0,2),text:N2,cap:12,scale:8},o)),hd=(t,c)=>`<b style="color:${hex(c)}">${t}</b>`,under=(w,g,t,j)=>{const l=lb(g,'eq',t);l.p.copy(w.P(1,0,.4)).lerp(w.P(1,j,.4),.5).add(V3(0,-w.cell*.9,0));w.box.y0-=.1;return l};
+  E.wm=Object.fromEntries([['w3',6.4,-1.9],['w5',7.9,-1.5],['w4',4.7,-3.1]].map(([g,x,y])=>{const w=wall(g,2,0,{x:TALL?.6:x,y:TALL?y:g==='w4'?-1.6:.6,heads:[hd('往右',ROW[0]),hd('往前',ROW[1])]});under(w,g,'塞在中间的 M',1);return [g,w]}));      // 每一步的图有多宽，墙就让开多远
+  E.wp=Object.fromEntries([['w2',9.3,-1.2],['w7',7.3,-1.5]].map(([g,x,y])=>{const w=wall(g,2,1,{x:TALL?.5:x,y:TALL?y:.6,heads:[hd('一号',COL[0]),hd('二号',COL[1]),'<b style="color:#F0F9FF">乘起来</b>']});w.ws=under(w,g,'',2);return [g,w]}));
+  // 天上的球、方块、八面体
+  const R=E.rm=VV.room(S,{group:'room',u:TALL?.3:.46,mid:TALL?[0,.3,0]:[0,0,0],yaw:rad(YAW),r:5,n:1,axis:[5.6,5.6,5.4]});E.bl=VV.lattice(S,{group:'ball',frame:R.F,lo:[-1,-1,-1],hi:[1,1,1],div:TALL?3:5,opacity:.16});E.ra=VV.arrows(S,{group:'ball',n:5,r:.05,rings:8});E.rt=lb('ball','eq');B.ball=pins(R.F,[...[-5.2,5.2].flatMap(v=>[[v,0,0],[0,v,0],[0,0,v]])]);
+  // 碗和马鞍
+  const W=E.bf=VV.space(S,{group:'bowl',u:TALL?.72:1.2,mid:TALL?[0,1.6,0]:[-1.6,0,0],yaw:rad(-28),lo:[-2,-2,-1],hi:[2,2,3]});E.bs=VV.lattice(S,{group:'bowl',frame:W,lo:[-1,-1],hi:[1,1],div:8,opacity:.62,net:.8});E.bg=VV.lattice(S,{group:'bowl',frame:W,lo:[-2,-2],hi:[2,2],ghost:1});const g=E.bs.m.geometry;g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3).fill(1),3));E.bs.m.material.vertexColors=true;E.bs.m.material.needsUpdate=true;
+  const ax=PG.bars(S,{group:'bowl',n:3,size:.026});[[2.6,0,0],[0,2.6,0],[0,0,3.35]].forEach((v,i)=>ax.set(i,W.at(O3),W.at(v),ROW[i]));ax.end(3);const an=[[[3.05,0,0],0,'往右'],[[0,3,0],1,'往前'],[[0,0,3.62],2,'自己点自己']].map(([v,i,t])=>S.label(hd(t,ROW[i]),W.at(v),{group:'bowl'}));
+  E.bc=PG.bars(S,{group:'bowl',n:150,size:.045,color:GOLD});E.ba=VV.arrows(S,{group:'bowl',n:1,r:.05});E.bp=PG.bars(S,{group:'bowl',n:1,size:.03,color:RED});E.bd=PG.balls(S,{group:'bowl',n:1,r:.1,glow:1});E.bt=[lb('bowl','eq'),lb('bowl','bad')];VV.beyond(S,[E.bt[0]],an);B.bowl=pins(W,[...[0,1,2,3].flatMap(i=>[[i&1?1.2:-1.2,i&2?1.2:-1.2,3],[i&1?2:-2,i&2?2:-2,0]]),[1.2,-1.2,-1],[0,0,3.7]]);
+  // 企鹅
+  const st=[0,1,2,3].map(k=>{const v=BIRD.map(p=>p.v[k]),m=PG.mean(v);return [m,PG.sd(v)]}),G=E.pg=VV.space(S,{group:'peng',u:1,at:TALL?[.3,0,0]:[-2,0,0],lo:[-3,-3,0],hi:[3,3,1]});E.pn=VV.lattice(S,{group:'peng',frame:G,lo:[0,0],hi:[7,8],opacity:.24,net:.65});{const g=E.pn.m.geometry,ix=[];for(let r=0;r<8;r++)for(let c=0;c<7;c++)if(HAS.has([c,7-r].join())){const k=(r*7+c)*6;for(let q=0;q<6;q++)ix.push(g.index.getX(k+q))}g.setIndex(ix)}      // 有企鹅的格子才画
+ 
+  E.cr=PG.flock(S,{group:'crowd',data:BIRD,size:TALL?.17:.22,st,seed:5});E.tr=PG.flock(S,{toon:1,group:'trio',data:WHO.map((i,k)=>({...BIRD[i],i:k})),size:TALL?.6:.85,st,seed:9});BIRD.forEach((_,i)=>E.cr.look(i,{dim:.55},true));E.rp=VV.ropes(S,{group:'peng',n:3,size:.035});E.pl=[0,1,2].map(i=>lb('trio','eq',c_(i,NM[i])));
+  E.tf=[...Array(4)].map((_,i)=>[170+20*i,lb('peng','sm',String(170+20*i))]);E.tm=[3,4,5,6].map(v=>[v*1000,lb('peng','sm',v+' 公斤')]);E.tn=[lb('peng','',hd('鳍长 →',ROW[0])),lb('peng','',hd('体重',ROW[1]))];B.peng=[0,1,2].map(t=>{const m=lay(t),L=[...HAS].flatMap(k=>{const c=k.split(',').map(Number);return pins(G,[[0,0],[1,0],[0,1],[1,1]].map(d=>m.go(LOW.map((v,j)=>v+CELL[j]*(c[j]+d[j])))))}),z=Math.min(...L.map(q=>q.z0));return [...L,PG.b3(G.O.x-(t?0:1.7),G.O.x+(t?0:2.4),0,1.2,z,z),...(t?[]:[PG.b3(G.O.x-1.8,G.O.x,0,0,2,2)]),...(TALL&&t?[PG.b3(Math.min(...L.map(q=>q.x0))-1.05,G.O.x,0,0,z+2,z+2)]:[])]});
+  const tx=5.2,ty=1.9,cw=1.02,ch=.8,tz=-.6;E.tb=VV.grid(S,{group:'tab',n:9,cell:.92,scale:5,depth:[.1,.4],hot:3,text:false});E.tb.tag=[...Array(9)].map(()=>S.label('',[0,-99,0],{group:'tab',cls:'mid'}));E.tb.at=(r,c)=>V3(tx+(c-1)*cw,ty-(r-1)*cw,tz);E.tb.rn=['原来的单位','统一单位','平常怎么变'].map((t,r)=>{const p=E.tb.at(r,0);return S.label(t,[p.x-1.12,p.y,tz+.2],{group:'tab'})});PAIR.forEach(([i,j],c)=>{const p=E.tb.at(0,c);S.label(c_(i,NM[i])+c_(j,NM[j]),[p.x,p.y+.78,tz+.2],{group:'tab',cls:'eq'})});B.tab=PG.b3(tx-2.6,tx+1.65,ty-1.6,ty+1.2,tz,tz+.4);
+  // 平行四边形
+  E.pb=PG.bars(S,{group:'para',n:6,size:.028});E.pt=[0,1].map(()=>lb('para','st'));const cx=TALL?.2:5.6,cy=TALL?-3.1:-1.7,cz=TALL?0:2.4;E.pc=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),VV.mat(),6);E.pc.frustumCulled=false;for(let i=0;i<6;i++)E.pc.setColorAt(i,NV.colors().ice);S.add('para',E.pc);E.pp=i=>V3(cx+(i?.95:-.95),cy,cz);E.pn2=[0,1].map(()=>lb('para','eq'));E.pf=['两条对角线','四条边'].map((t,i)=>{const p=E.pp(i);return S.label(t,[p.x,p.y-.34,p.z+.4],{group:'para',cls:'eq'})});E.ph=PG.bars(S,{group:'para',n:1,size:.02,color:0x94A3B8});B.para=PG.b3(cx-1.7,cx+1.7,cy-.6,cy+3.3,cz,cz+.4);
+  // 拐一下
+  E.sz=VV.sheet(S,{group:'short',n:4,color:0x00F2A9,opacity:.17,order:1});E.so=PG.bars(S,{group:'short',n:5,size:.03,color:0x00F2A9});E.sv=PG.balls(S,{group:'short',n:1,r:.12,glow:1,color:ICE});E.st2=[0,1].map(()=>lb('short','eq'));
+  // 扇子
+  const C=E.fc=TALL?V3(0,-2.4,0):V3(0,-2.9,0),r=E.fr=TALL?1.75:3.5;E.fa=VV.arrows(S,{group:'fan',n:1,r:.06});E.fa.set(0,C,C.clone().add(V3(r*1.14,0,0)),COL[0]).end(1);S.label(c_(0,'这一支不动'),C.clone().add(V3(r*(TALL?.86:.98),-.34,.1)),{group:'fan',cls:'eq'});E.fl2=PG.bars(S,{group:'fan',n:300,size:TALL?.008:.011,opacity:.62});E.fd=PG.balls(S,{group:'fan',n:300,r:TALL?.013:.027,glow:1,seg:8});E.fw=VV.sheet(S,{group:'fan',n:60,color:GOLD,opacity:.13,order:1});E.fe=PG.bars(S,{group:'fan',n:2,size:.028,color:GOLD});E.ft=[0,1].map(()=>lb('fan','st'));
+  E.fp=(a,q)=>V3(C.x+q*cos(rad(a)),C.y+q*sin(rad(a)),0);[0,30,60,90,120,150,180].forEach(a=>S.label(`${a}°`,E.fp(a,r*(a===0?.2:.88)).add(V3(0,a%180?0:-.28,.2)),{group:'fan',cls:'sm',when:()=>a%180>0||a===180}));B.fan=[PG.b3(C.x-r*1.2,C.x+r*1.22,C.y-.6,C.y+r*1.68,-.1,.1)];
+  // 船和星星
+  E.ship=VV.ship(S,{group:'ship',size:TALL?.38:.5});E.warp=VV.warp(S,'ship');E.st=VV.star(S,{group:'star',size:TALL?.42:.58});E.sl=lb('star','st');K.nm.push(E.sl,...E.pt);
+  S.box('all',{x:0,y:0,w:TALL?9:13,h:TALL?12:8});NV.stars(S,{count:2000,opacity:.8});S.onFrame(frame);S.hover(hover);E.drag=drag(S);VV.tap(S,tap);return S;
+}
+function frame(t){
+  if(!X.S)return;if(E.film.on){E.dirty=true;if(t-(E.lu||0)>.08){E.lu=t;ui();X.formulas()}}
+  if(E.dirty){E.dirty=false;paint()}if(X.S.group('trio').vis){const w=peng()?clamp(1-cfg.t,0,1)*(TALL?.3:.42):0;E.pl.forEach((l,i)=>l.p.copy(E.tr.top(i)).add(V3([w,-w,-w][i],.2-.12*w,0)))}
+}
+function paint(){
+  const vis=g=>X.S.group(g).vis;if(vis('flat'))paintFlat();if(vis('ball'))paintBall();if(vis('bowl'))paintBowl();if(vis('peng'))paintPeng();if(vis('fan'))paintFan();
+  ['w3','w4','w5'].forEach(g=>{if(vis(g))E.wm[g].paint(MN(),{plain:1})});['w2','w7'].forEach(g=>{if(vis(g))paintPair(E.wp[g])});
+}
+function paintFlat(){
+  const K=E.fl,F=K.F,A=K.A,P=pulled(),go=v=>combine(P,v),z=zoom(),at=(v,h=HI)=>F.at(go(v),h),[ra,rb]=X.is(1)?[7.8,7.6]:X.is(2)?cfg.two?[5.4,5.4]:[7.4,7.3]:X.is(3)?[4.2,7.1]:X.is(5)?[6.1,5]:X.is(7)?[4.6,4.9]:X.is(8)?[3.8,3.3]:X.is('para')?[4.6,4.2]:[4.2,4.6],ringed=X.S.group('ring').vis,two=X.is(7)||X.is(8)||X.is('para')||X.is(2)&&cfg.two;let k=0;K.reach(ra,rb);[0,1,2,3,4].forEach(i=>K.say(i,null,far,''));
+  if(X.S.group('net').vis)K.net.set(P,{lift:.015,k:.8});
+  if(X.is(1)||X.is(3)||X.is(5)){                                         // 圈，和到星星的那条路
+    const f=len(),x=cfg.x,d=f(x),r=rNow(),L=X.is(1)?E.mix?[]:road(O2,x,cfg.p):[[O2,x,ICE,d]];E.rg.set(f,{r:[...Array(Math.max(0,Math.min(12,Math.floor(r+1e-6))))].map((_,i)=>i+1),at:r,map:go,k:z});
+    if(E.mix)road(O2,x,E.mix[2]<.5?E.mix[0]:E.mix[1]).forEach(([a,b,c,n])=>A.set(k++,at(a,HI*2),at(b,HI*2),c,{units:n,k:z}));else L.forEach(([a,b,c,n])=>A.set(k++,at(a,HI*2),at(b,HI*2),c,{units:n,k:z}));
+    const p=r>.4?E.rg.on([.86,-.5]):null;if(p)E.rl.p.copy(F.at(p,.05)).add(V3(TALL?.3:.55,-.22,0));else E.rl.p.copy(far);txt(E.rl,`${N(r,busy()?1:2)} 步`);
+    E.st.got=0;E.st.set(at(x));txt(E.sl,X.is(5)?N(P[0][0])==='1'&&cfg.s<1e-6?fv(x):vec(go(x),busy()?1:2):fv(x));E.sl.p.copy(at(x)).add(V3(0,TALL?.52:.7,0));const c=F.at(O2,.03);E.ship.set(c);if(X.is(5))E.warp.set(P,F,c);else E.warp.off();
+    if(X.is(5)){const e=cols(P);e.forEach((v,j)=>{A.set(k++,F.at(O2,HI),F.at(v,HI),COL[j]);K.say(j,F.at(O2,HI),F.at(v,HI),cfg.s>1-1e-9&&!busy()?c_(j,TALL?NTH[j]:`${NTH[j]} ${fv(v)}`):'')})}
+  }
+  if(X.S.group('sq').vis)k=paintSquares(k,at);
+  if(two&&!X.is('para')){
+    const x=cfg.x,y=yNow(),M=MN(),B_=X.is(8)?pull(M):null;[x,y].forEach((v,j)=>{A.set(k++,at(O2),at(v),COL[j],{k:1.25*z});K.say(j,at(O2),at(v),c_(j,TALL||busy()||v.some(q=>Math.abs(q*2-Math.round(q*2))>1e-9)?NTH[j]:`${NTH[j]} ${fv(v)}`))});
+    if(X.S.group('half').vis)paintHalf(x,X.is(7)?4.5:5);
+    if(X.S.group('arc').vis){const w=E.ac.set(x,y,{pull:B_||I2,map:go,r:X.is(8)?.62:1.1,k:z,far:X.is(8)?1.9:1.7}),big=X.is(8)?angle(x,y,M):angle(x,y);if(big<1.5||norm(y)<1e-9)E.ac.off();E.al.p.copy(big<1.5?far:E.ac.mid);txt(E.al,`${N(big,busy()?0:1)}°`)}
+    if(ringed){const f=len(),d=f(x);E.rg.set(f,{r:[1,2,3],at:d,map:go,k:z,no:1,col:0xBAE6FD});E.rl.p.copy(F.at(E.rg.on([-1,-.001]),.05)).add(V3(-.16,-.2,0));txt(E.rl,`${N(d)} 步`)}
+  }
+  if(X.is('para'))k=paintPara(k,at);if(X.is('short'))k=paintShort(k,at);A.end(k);
+}
+function paintHalf(x,r){                                                // 和一号朝一边的那一半，对着的那一半
+  const F=E.fl.F,t=Math.atan2(x[1],x[0]),p=(a,q=r)=>F.at([q*cos(a),q*sin(a)],.012);[0,1].forEach(i=>{const s=t-Math.PI/2+i*Math.PI;E.hf[i].put([[F.at(O2,.012),...[...Array(37)].map((_,j)=>p(s+Math.PI*j/36))]])});
+  E.hb.set(0,p(t+Math.PI/2),p(t-Math.PI/2));E.hb.end(1);const near_=X.is(7)?.8:.86;txt(E.ht[0],'<span style="color:#7DD3FC">点出来是正的</span>');txt(E.ht[1],'<span style="color:#FDBA74">点出来是负的</span>');[-1,1].forEach((s,i)=>E.ht[i].p.copy(p(t+(i?Math.PI:0)+(i?.62:-.55),r*near_)));
+}
+const squarePins=()=>{const [a,b]=cfg.x,g=a<0?-1:1,h=b<0?-1:1,n=outward(cfg.x);return [[0,0],[a,b],[a,-Math.abs(a)*h],[0,-Math.abs(a)*h],[a+Math.abs(b)*g,b],[a+Math.abs(b)*g,0],add([a,b],n),n]},outward=([a,b])=>a*b>=0?[-b,a]:[b,-a];      // 斜边上那块方地往外朝哪边
+function paintSquares(k,at){                                            // 两条直角边上的方地，砖挪到斜边上
+  const F=E.fl.F,x=cfg.x,[a,b]=x,g=a<0?-1:1,h=b<0?-1:1,L=norm(x),n=outward(x),u=L>1e-9?by(x,1/L):[1,0],w=L>1e-9?by(n,1/L):[0,1],C=[ROW[0],ROW[1],COL[0]],p=v=>F.at(v,.012),whole=v=>Math.abs(v-Math.round(v))<1e-9;
+  const Sq=[[[0,0],[g,0],[0,-h],Math.abs(a)],[[a,0],[0,h],[g,0],Math.abs(b)],[[0,0],u,w,L]],pt=([o,e,f],i,j)=>add(add(o,e,i),f,j),tiled=whole(a)&&whole(b)&&whole(L)&&a*a+b*b<=64,s=cfg.s;let e=0;
+  Sq.forEach((q,i)=>{const m=q[3],c=[[0,0],[m,0],[m,m],[0,m]].map(([i,j])=>p(pt(q,i,j)));E.qs[i].put(m>1e-6?[c]:[],1);if(m>1e-6){c.forEach((v,j)=>E.qb.set(e++,v,c[(j+1)%4],C[i],.03));for(let j=1;j<m-1e-6&&e<86;j++){E.qb.set(e++,p(pt(q,j,0)),p(pt(q,j,m)),C[i],.009);E.qb.set(e++,p(pt(q,0,j)),p(pt(q,m,j)),C[i],.009)}}
+    txt(E.ql[i],m>1e-6?N(m*m):'');E.ql[i].p.copy(m>1e-6?p(pt(q,m/2,m/2)).add(V3(0,.05,.3)):far)});E.qb.end(e);
+  let t=0;if(tiled){const T0=[],na=Math.abs(a),nb=Math.abs(b);for(let j=0;j<na;j++)for(let i=0;i<na;i++)T0.push([Sq[0],i,j,0]);for(let j=0;j<nb;j++)for(let i=0;i<nb;i++)T0.push([Sq[1],i,j,1]);const N0=T0.length,M=new THREE.Matrix4(),c=new THREE.Color(),q=(o,z)=>F.dir(o[0]*z,o[1]*z,0),up=F.up,z=.88,turn=Math.atan2(u[1],u[0]);
+    T0.forEach(([Q,i,j,col],m)=>{const v=clamp(s*1.55-.55*m/N0,0,1),y=v<.5?2*v*v:1-(-2*v+2)**2/2,A0=pt(Q,i+.5,j+.5),A1=pt(Sq[2],m%L+.5,Math.floor(m/L)+.5),o=lerp(A0,A1,y),r=turn*y,e1=[cos(r),sin(r)],e2=[-sin(r),cos(r)];M.makeBasis(q(e1,z),q(e2,z),up.clone().multiplyScalar(.09)).setPosition(F.at(o,.06+Math.sin(Math.PI*y)*1.1));E.tl.setMatrixAt(t,M);E.tl.setColorAt(t++,c.set(C[col]).lerp(NV.colors().bg,.22))})}
+  E.tl.count=t;E.tl.instanceMatrix.needsUpdate=true;E.tl.instanceColor.needsUpdate=true;E.fl.A.set(k++,at(O2,.05),at(x,.05),COL[0],{k:1.3});E.fl.say(0,at(O2),at(x),c_(0,TALL?'一号':`一号 ${fv(x)}`));return k;
+}
+function paintPair(w){
+  const x=cfg.x,y=X.is(7)?yNow():cfg.two?cfg.y:x,d=dot(x,y);w.paint(x.map((v,i)=>[v,y[i],v*y[i]]),{plain:1});txt(w.heads[1],cfg.two?`<b style="color:${hex(COL[1])}">二号</b>`:`<b style="color:${hex(COL[0])}">一号</b>`);txt(w.ws,`加起来 <span style="color:${Math.abs(d)<1e-9?'#F0F9FF':d>0?'#7DD3FC':'#FDBA74'}">${N2(d)}</span>`);
+}
+function paintBall(){
+  const F=E.rm.F,f=len(),x=cfg.q,r=rNow(),L=E.mix?road(O3,x,E.mix[2]<.5?E.mix[0]:E.mix[1]):road(O3,x,cfg.p);E.rm.paint({hide:1});E.bl.set(v=>{const l=f(v);return l>1e-9?by(v,r/l):v});L.forEach(([a,b,c,n],i)=>E.ra.set(i,F.at(a),F.at(b),c,{units:n}));E.ra.end(L.length);
+  E.st.got=0;E.st.set(F.at(x).add(V3(0,-.16,0)));txt(E.sl,fv(x));E.sl.p.copy(F.at(x)).add(V3(0,.55,0));E.warp.off();E.ship.set(F.at(O3).add(V3(0,-.1,0)));txt(E.rt,`${N(r,busy()?1:2)} 步`);E.rt.p.copy(F.at([0,0,f([0,0,1])>0?r:0])).add(V3(.5,.12,0));
+}
+const HS=.34,RM=1.7,chip=([s,t])=>[RM*s*Math.sqrt(1-t*t/2),RM*t*Math.sqrt(1-s*s/2)];      // 一份画多高；画到离原点多远；方格子揉成一个圆，边是圆的
+function paintBowl(){
+  const W=E.bf,c=cfg.e,M=sad(c),v=cfg.v,q=qd(M,v),up=u=>qd(M,u)*HS,at=u=>W.at([u[0],u[1],up(u)]),col=E.bs.m.geometry.attributes.color,P=E.bs.m.geometry.attributes.position;
+  E.bs.set(w=>{const u=chip(w);return [...u,up(u)]});const lo=new THREE.Color(3.2,.75,.42),hi=new THREE.Color(.9,1.15,1.3),t=new THREE.Color();for(let i=0;i<P.count;i++){const h=P.getZ(i);t.copy(hi);if(h<-1e-6)t.lerp(lo,clamp(-h/.25,.35,1));col.setXYZ(i,t.r,t.g,t.b)}col.needsUpdate=true;
+  let n=0;const m=144,pt=j=>{const a=Math.PI*2*j/m,d=[cos(a),sin(a)],h=qd(M,d);if(h<1e-6)return null;const u=by(d,1/Math.sqrt(h));return norm(u)>RM+.001?null:u};for(let j=0;j<m;j++){const a=pt(j),b=pt(j+1);if(a&&b)E.bc.set(n++,at(a),at(b))}E.bc.end(n);
+  const o=W.at(O3),e=W.at(v);E.ba.set(0,o,e,RED).end(1);const cut=W.at([v[0],v[1],clamp(q*HS,-2.2,3.4)]);E.bp.set(0,e,cut);E.bp.end(1);E.bd.set(0,cut,q<-1e-9?RED:GOLD);E.bd.end(1);say_(E.bt[0],o,e,`<span style="color:#FB7185">${fv(v)}</span>`);txt(E.bt[1],`<span style="color:${q<-1e-9?'#FB7185':'#FFE9A8'}">得 ${N(q)}</span>`);E.bt[1].p.copy(cut).add(V3(TALL?.42:.62,q<0?-.1:.12,.1));
+}
+const say_=(l,a,b,t)=>{const h=t||'';txt(l,h);l.a=a;l.b=b;l.p.copy(h?b:far)};
+function paintPeng(){
+  const G=E.pg,m=lay(cfg.t),w0=clamp(1-cfg.t,0,1),at=(v,h=0)=>G.at(m.go(v),h),k=near(),r=rest(),W=cfg.w,D=KIND.map(q=>three(q.M,W));E.pn.set(m.A.map(q=>[q[0]*CELL[0],q[1]*CELL[1]]),{at:m.go(LOW),lift:.01});
+  XY.forEach((v,i)=>E.cr.put(i,at(v)));cfg.id.forEach((id,j)=>{if(E.hid&&E.hid[j]!==id&&E.hid[j]>=0)E.cr.look(E.hid[j],{k:1},true)});cfg.id.forEach(id=>{if(id>=0)E.cr.look(id,{k:0},true)});E.hid=cfg.id.slice();
+  W.forEach((v,i)=>{const b=BIRD[cfg.id[i]],s=[b?b.v[0]:44,b?b.v[1]:17,...v];if(String(s)!==E['sh'+i]){E['sh'+i]=String(s);E.tr.shape(i,s);E.tr.color(i,PG.COL[b?b.sp:0])}E.tr.put(i,at(v))});
+  const a=least(D[k]);const off=n=>V3((n===1?1.75:.8)*w0*(TALL?.7:1),0,0);PAIR.forEach(([i,j],n)=>{E.rp.set(n,at(W[i],.3).add(off(n)),at(W[j],.3).add(off(n)),r?`${far_(D[k][n],k)}`:'',{hot:r&&n===a,up:.34*(1-w0)});const u=at(W[i]).sub(at(W[j])),steep=Math.abs(u.x)<Math.abs(u.z)*.6;if(r&&(w0>0||steep)){E.rp.L[n].p.x+=w0>0?.42*w0:TALL?.3:.42;if(steep&&!w0)E.rp.L[n].p.y-=.24}});E.rp.end(3);      // 站成一列的时候，绳子往旁边挪开，不然全叠在一起
+  const g=norm(add(m.go([190,LOW[1]]),m.go([170,LOW[1]]),-1)),wide=g>.7;E.tf.forEach(([v,l])=>l.p.copy(wide?at(edgeAt(0,v)).add(V3(0,-.05,.3)):far));E.tm.forEach(([v,l])=>l.p.copy(at(edgeAt(1,v)).add(V3((TALL?-.42:-.72)-.4*w0,0,.05))));E.tn[0].p.copy(wide?at(edgeAt(0,230)).add(V3(TALL?.5:.85,-.05,.3)):at(LOW).add(V3(.55,-.05,.4)));E.tn[1].p.copy(at(edgeAt(1,3500)).add(V3((TALL?-.62:-1.05)-.4*w0,0,.05)));
+  if(X.S.group('tab').vis){D.forEach((d,i)=>{const w=Math.max(...d),b=least(d);d.forEach((v,j)=>{const p=E.tb.at(i,j),n=i*3+j,on=i===k&&r;E.tb.set(n,p,4.2*v/w,{k:on?1:.4,hot:j===b?on?1:0x3B7F6C:0});const l=E.tb.tag[n];txt(l,far_(v,i));l.p.set(p.x,p.y,p.z+E.tb.deep(4.2*v/w)+.05);l.el.style.opacity=on?1:.55})});E.tb.end(9);E.tb.rn.forEach((l,i)=>{l.el.style.opacity=i===k&&r?1:.5})}
+}
+function paintPara(k,at){
+  const F=E.fl.F,A=E.fl.A,{x,y}=cfg,s=add(x,y),z=zoom(),p=v=>F.at(v,.03),q=four(len(),x,y),T0=[q[0]+q[1],2*(q[2]+q[3])],hs=2.9/Math.max(...T0,1e-9);A.set(k++,at(O2),at(x),COL[0],{k:1.25*z});A.set(k++,at(O2),at(y),COL[1],{k:1.25*z});E.fl.say(0,at(O2),at(x),c_(0,NTH[0]));E.fl.say(1,at(O2),at(y),c_(1,NTH[1]));
+  E.pb.set(0,p(x),p(s),ICE,.016);E.pb.set(1,p(y),p(s),ICE,.016);E.pb.set(2,p(O2),p(s),GOLD,.03);E.pb.set(3,p(x),p(y),GOLD,.03);E.pb.end(4);[by(s,.86),lerp(x,y,.12)].forEach((c,i)=>{txt(E.pt[i],TALL?'':`${N(Math.sqrt(q[i]))}² = ${N2(q[i])}`);E.pt[i].p.copy(p(c)).add(i?V3(TALL?.5:.8,-.02,.1):V3(-.1,.3,.1))});
+  const M=new THREE.Matrix4(),c=new THREE.Color();let n=0;[[[q[0],0xF6C453],[q[1],0xB98A2B]],[[q[2],COL[0]],[q[2],0x0BAF7E],[q[3],COL[1]],[q[3],0x7C5FD6]]].forEach((L,i)=>{const o=E.pp(i);let h=0;L.forEach(([v,cl])=>{const w=Math.max(.004,v*hs);M.makeScale(1.05,Math.max(.004,w-.03),.55).setPosition(o.x,o.y+h,o.z);E.pc.setMatrixAt(n,M);E.pc.setColorAt(n++,c.set(cl));h+=w});txt(E.pn2[i],N2(T0[i]));E.pn2[i].p.set(o.x,o.y+h+.24,o.z+.3)});E.pc.count=n;E.pc.instanceMatrix.needsUpdate=true;E.pc.instanceColor.needsUpdate=true;
+  const a=E.pp(0),b=E.pp(1),h=a.y+Math.max(...T0)*hs;E.ph.set(0,V3(a.x-.7,h,a.z+.29),V3(b.x+.7,h,b.z+.29));E.ph.end(1);return k;
+}
+function paintShort(k,at){
+  const F=E.fl.F,A=E.fl.A,p=v=>F.at(v,.015),v=cfg.via,m=E.mix,P=m?m[2]<.5?m[0]:m[1]:cfg.p,Z=m?[]:room_(P),f=len();E.sz.put(Z.length>2?[Z.map(p)]:[]);let e=0;if(Z.length>2)Z.forEach((q,i)=>E.so.set(e++,p(q),p(Z[(i+1)%Z.length]),undefined,.02));else if(Z.length)E.so.set(e++,p(Z[0]),p(Z[1]),undefined,.05);E.so.end(e);
+  [...road(HOME,v,P),...road(v,GOAL,P)].forEach(([a,b,c,n])=>A.set(k++,at(a,HI*2),at(b,HI*2),c,{units:n}));E.sv.set(0,F.at(v,.12),ICE);E.sv.end(1);txt(E.st2[0],`拐到 ${fv(v)}`);E.st2[0].p.copy(F.at(v,.12)).add(V3(0,.34,0));E.st2[1].p.copy(far);
+  const c=F.at(HOME,.03);E.warp.off();E.ship.set(c);E.st.got=0;E.st.set(F.at(GOAL,HI));txt(E.sl,`直接去 ${N(f(add(GOAL,HOME,-1)))} 步`);E.sl.p.copy(F.at(GOAL)).add(V3(TALL?.1:1.15,TALL?-.4:.12,0));return k;
+}
+const SORT={},sorted=d=>SORT[d]||(SORT[d]=[...fan(d)].sort((a,b)=>a-b));
+function paintFan(){
+  const m=E.mix,C=E.fc,r=E.fr,A=m?sorted(m[0]).map((v,i)=>v+(sorted(m[1])[i]-v)*m[2]):sorted(cfg.d),[lo,hi]=m?mid(m[0]).map((v,i)=>v+(mid(m[1])[i]-v)*m[2]):mid(cfg.d),n={},c1=new THREE.Color(0x4FC3F7),c2=new THREE.Color(0xF59E5B),w=3,st=TALL?.024:.055;
+  A.forEach((a,i)=>{const b=Math.floor(a/2),j=n[b]=(n[b]||0)+1,col=a<90?c1:c2,u=(j-1)%w,l=Math.floor((j-1)/w);E.fl2.set(i,E.fp(a,r*.05),E.fp(a,r),col);E.fd.set(i,E.fp(b*2+(u+.5)*2/w,r+.1+l*st),col)});E.fl2.end(300);E.fd.end(300);
+  E.fw.put([[C,...[...Array(41)].map((_,i)=>E.fp(lo+(hi-lo)*i/40,r*.8))]]);[lo,hi].forEach((a,i)=>{E.fe.set(i,C,E.fp(a,r*.8));txt(E.ft[i],`${N(a,1)}°`);E.ft[i].p.copy(E.fp(a+(i?1:-1)*(hi-lo<30?9:4),r*.7)).add(V3(0,0,.2))});E.fe.end(2);
+}
+
+/* ---------- 动起来 ---------- */
+const halt=()=>{X.clear();const f=E.settle;E.settle=null;if(f)f()};      // 放到一半被打断：直接跳到停下来的样子
+function redo(){halt();const g=GO();if(!g)return;if(X.is('fan')){const L=DIMS.slice(1).map((b,i)=>({d:1.9,on:()=>{E.mix=[DIMS[i],b,0];again()},f:v=>{E.mix=[DIMS[i],b,v]},off:()=>{E.mix=null;cfg.d=b;again()},gap:.9}));return run([set_(()=>{cfg.d=2},1),...L],keep)}run(g[1],X.is(1)||X.is(3)?()=>{cfg.r=null;keep()}:keep)}
+
+/* ---------- 拖、点、鼠标指着看 ---------- */
+const spot=(e,h=HI)=>{const F=E.fl.F,p=PG.hit(X.S,e,0,F.up,F.at(O2,h));return p?F.inv(p).slice(0,2):null},snap=(v,m)=>v.map(q=>clamp(Math.round(q*2)/2,-m,m)),undo=p=>{const s=VV.sols(pulled(),p).x;return s&&Math.max(...s.map(Math.abs))<99?s:null};
+function drag(S){
+  const px=(e,p)=>{const b=S.wrap.getBoundingClientRect(),q=p.clone().project(S.camera);return Math.hypot((q.x+1)/2*b.width-e.clientX+b.left,(1-q.y)/2*b.height-e.clientY+b.top)};
+  const pick=e=>{const R=e.pointerType==='touch'?32:20;if(E.film.on)return null;let L=[];
+    if(S.visible('trio')&&peng()&&rest())L=[0,1,2].map(i=>[['w',i],E.tr.s[i].p.clone().add(V3(0,.3,0)),8]);
+    else if(S.visible('bowl'))L=[['v',E.bf.at(cfg.v)]];
+    else if(S.visible('flat')){const F=E.fl.F,P=pulled(),at=v=>F.at(combine(P,v),HI);if(X.is(5)&&VV.rank(P)<2)return null;if(X.is(1)||X.is(3)||X.is(5))L=[['x',F.at(combine(P,cfg.x),.24)]];else if(X.is('short'))L=[['via',F.at(cfg.via,.12)]];else L=[['x',at(cfg.x)],...(X.is(2)&&!cfg.two?[]:[['y',at(cfg.y)]])]}
+    let k=null,s=1e9;L.forEach(([i,p,b=0])=>{const d=px(e,p)-b;if(d<R&&d<s){s=d;k={i}}});return k};
+  return PG.drag(S,{pick,start:()=>{X.ctl.setPlay(false);halt()},end:()=>again(),move:(h,e)=>{
+    if(Array.isArray(h.i)){const p=PG.hit(S,e,0);if(!p)return;const q=E.pg.inv(p),v=lay(near()).back(q.slice(0,2)),i=h.i[1];cfg.w[i]=[clamp(Math.round(v[0]),170,236),clamp(Math.round(v[1]/50)*50,2500,6500)]}
+    else if(h.i==='v'){const p=PG.hit(S,e,E.bf.O.y);if(!p)return;const v=snap(E.bf.inv(p).slice(0,2),2);if(norm(v)>1e-9)cfg.v=v}
+    else{const p=spot(e,h.i==='x'&&(X.is(1)||X.is(3)||X.is(5))?.24:HI),q=p&&undo(p);if(!q)return;const v=snap(q,X.is(8)?2:h.i==='via'?6:X.is(5)?3:5);if(norm(v)<1e-9&&h.i!=='via')return;cfg[h.i]=v;if(h.i==='x')cfg.r=null}
+    E.dirty=true;X.refresh()}});
+}
+function tap(e){                                                        // 点一只小企鹅，它来当丙；点平地，星星就过来
+  const S=X.S;if(E.film.on||E.drag&&E.drag.on)return;
+  if(peng()&&S.visible('crowd')&&rest()){const i=nearest(e);if(i<0||cfg.id.includes(i))return;halt();cfg.id=[cfg.id[0],cfg.id[1],i];cfg.w[2]=XY[i].slice();again();return}
+  if(!S.visible('flat'))return;const p=spot(e),q=p&&undo(p);if(!q||Math.max(...q.map(Math.abs))>6.2)return;const v=snap(q,6);if(X.is('short')){halt();cfg.via=v;again()}else if((X.is(1)||X.is(3))&&Math.max(...v.map(Math.abs))<=5&&norm(v)>0){halt();cfg.x=v;cfg.r=null;again()}
+}
+const nearest=e=>{const S=X.S,b=S.wrap.getBoundingClientRect(),v=V3();let k=-1,s=13;E.cr.s.forEach((q,i)=>{if(cfg.id.includes(i))return;v.copy(q.p);v.y+=.12;v.project(S.camera);const d=Math.hypot((v.x+1)/2*b.width+b.left-e.clientX,(1-v.y)/2*b.height+b.top-e.clientY);if(d<s){s=d;k=i}});return k};
+function hover(e){
+  const S=X.S;if(E.drag&&E.drag.on||E.film.on)return null;for(const [g,w] of [...Object.entries(E.wm),...Object.entries(E.wp)])if(S.visible(g)){const q=w.hit(e);if(q){const v=w.G.q[q[0]*w.m+q[1]].v;return {html:g in E.wm?`${DIR[q[0]]}一格和${DIR[q[1]]}一格，互相一点<br><b>${N(v)}</b>`:q[1]>1?`${DIR[q[0]]}的两个数乘起来<br><b>${N(v)}</b>`:`${q[1]&&cfg.two?'二号':'一号'}，${DIR[q[0]]}<br><b>${N(v)}</b>`}}}
+  if(peng()&&S.visible('crowd')){const i=nearest(e);if(i<0)return null;const v=XY[i],k=near(),d=norm(add(v,cfg.w[0],-1),KIND[k].M);return {html:`${PG.SP[BIRD[i].sp]}，鳍长 ${v[0]} 毫米，体重 ${PG.th(v[1])} 克<br>离甲 <b>${far_(d,k)}</b>。点一下，换它当丙`}}
+  if(S.visible('flat')&&S.visible('ring')){const p=spot(e,0),q=p&&undo(p);if(!q||Math.max(...q.map(Math.abs))>8)return null;return {html:`${vec(q,1)}<br>离船 <b>${N(len()(q),1)} 步</b>`}}
+  if(S.visible('bowl')){const h=S.pick(e,[E.bs.m]);if(!h)return null;const v=E.bf.inv(h.point);return {html:`${vec(v.slice(0,2),1)}<br>自己点自己 <b>${N(qd(MN(),v.slice(0,2)),1)}</b>`}}
+  return null;
+}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim}){
+  film().stop();E.settle=E.look=null;if(E.ship)E.ship.fire(-1);still();const mv=anim&&!NV.RM&&!!X.S;if(mv&&s.play&&s.pre)s.pre();E.go=mv&&!!s.play;E.dirty=true;
+}
+const draw=()=>{E.dirty=true;if(X.S)paint()};
+const G=['flat','net','ring','arc','half','sq','w2','w3','w4','w5','w7','room','ball','bowl','peng','crowd','trio','tab','para','short','fan','ship','star'];
+const X=PG.lesson({n:4,steps:STEPS,exps:EXPS,groups:G,base:['peng','crowd','trio'],delay:g=>/^w\d|^tab/.test(g)?.25:0,build,enter,draw,ui,code,two:two_,own,inset,dwell:18.5,after:s=>{if(E.go){E.go=false;s.play()}},stop:()=>{film().stop()}});
+function regroup(){if(!X.S)return;const v=X.sc().on,on=typeof v==='function'?v():v;G.forEach(g=>{if(X.S.group(g).vis!==on.includes(g))X.S.show(g,on.includes(g))});X.S.fly(X.sc().cam())}
+X.start();
+
+/* ---------- 控件 ---------- */
+$('#s0').addEventListener('input',e=>{const v=+e.target.value;halt();const q=slider();if(q)q.f(v);E.dirty=true;X.refresh()});$('#s0').addEventListener('change',()=>{if((peng()||X.is(3))&&X.S&&!busy()){E.look=null;X.S.fly(X.sc().cam())}});$('#bGo').addEventListener('click',redo);
+$$('[data-k]').forEach(b=>b.addEventListener('click',()=>{halt();const k=+b.dataset.k,a=cfg.t;if(Math.abs(a-k)<1e-9)return again();run([step_(a,k,1.1+.9*Math.abs(k-a))],keep)}));
+$$('[data-p]').forEach(b=>b.addEventListener('click',()=>{halt();cfg.r=null;const p=cfg.p,q=b.dataset.p;if(p===q)return again();run([swap(p,q,1.5,0)],()=>{cfg.p=q;keep()})}));
+$$('[data-a]').forEach(b=>b.addEventListener('click',()=>{halt();cfg.A=b.dataset.a;cfg.s=0;run([set_(()=>{cfg.s=0},.9),go_('s',0,1,2.6)],()=>{cfg.s=1;keep()});X.S&&X.S.fly(X.sc().cam())}));
+$('#own').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;halt();
+  if(d.sky){cfg.sky=+d.sky;cfg.r=null;again();regroup()}else if(d.two){cfg.two=+d.two;cfg.s=1;again();regroup()}else if(d.e){const a=cfg.e,c=+d.e;if(a===c)return again();run([go_('e',a,c,1.2+.8*Math.abs(c-a))],keep)}
+  else if(d.long){const n=norm(cfg.y);if(n<1e-9)return again();cfg.y=by(cfg.y,Math.sqrt(10)*+d.long/n).map(v=>+v.toFixed(9)+0);again()}else if(d.d){const a=cfg.d,c=+d.d;if(a===c)return again();run([{d:1.6,on:()=>{E.mix=[a,c,0]},f:v=>{E.mix=[a,c,v]}}],()=>{E.mix=null;cfg.d=c})}});
+$('#own').addEventListener('input',e=>{const v=+e.target.value,i=e.target.id;halt();if(i==='oA')cfg.a=v;else if(i==='oB')cfg.b=v;else if(i==='oC')cfg.c=v;else if(i==='oV')cfg.g=v;cfg.r=null;E.dirty=true;X.refresh()});$('#own').addEventListener('change',()=>{if(X.is(3)&&X.S)X.S.fly(X.sc().cam())});
+window.VM4={cfg,DEF,E,X,RULE,road,knob,TRI,sad,piv,qd,GRID,tt,KIND,XY,BIRD,WHO,MU,SD,S2,RHO,three,least,ought,four,fair,middle,fan,free,HOME,GOAL,mean,cov,inv,lay,len,get code(){return $('#code').dataset.src}};      // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>
