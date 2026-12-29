@@ -1,8 +1,9 @@
-/* vecviz.js v0.3 — 「从一支箭头到支持向量机」这套课的公共零件
+/* vecviz.js v0.4 — 「从一支箭头到支持向量机」这套课的公共零件
  * 空间（有格子有刻度，把一列数换成画面里的位置）、一份一个环的箭头、一堆平面和它们的交线、飞船、星星、推导板、工具箱条、去硬币课的链接、按章排的路线。
  * 第1层添的：数字墙和贴着星星的墙（能一刀一刀消）、整套的天上（路、飞船、垂线）、整只的石台配方图、一段接一段地放。
  * 第2层添的：飞船在正中间、四周都是星点的一片天，几支箭头撑起来的线、平面和整片空间，立着的石板（画曲线），自己让开的箭头名字，轻点一下。
- * 依赖：three.js r128、nnviz.js、mvworld.js、pgviz.js；飞船用动画画法，要再加 pleintoon.js，没加载也照样能用。
+ * 第3层添的：交给一块矩阵或者一个函数就变形的格子，跟着格子一起歪的分组（飞船也逃不掉），能斜过来摆的平地。
+ * 依赖：three.js r128、nnviz.js、mvworld.js、pgviz.js；飞船用动画画法，要再加 pleintoon.js，没加载也照样能用；会变形的格子用 wireframe.js 画线。
  * 一页课的骨架用 PG.lesson；本文件把它的两行代码条换成工具箱条，把它的路线换成按章排的。
  *
  *   const F = VV.space(S, {group:'sky', at:[-4,0,0], u:.8, lo:[-3,-2,0], hi:[6,6,4]});   // 往右、往前、往上
@@ -11,7 +12,7 @@
  */
 (function(root){
 'use strict';
-const VV={version:'0.3.0'};
+const VV={version:'0.4.0'};
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 /* ---------- 约定：第一、二、三支箭头，第一、二、三行 ---------- */
@@ -63,23 +64,26 @@ VV.cuts=(M0,n,{up=true,div=true}={})=>{
 VV.cut=(M,o,u=1)=>M.map((r,i)=>o.k==='swap'?M[i===o.t?o.s:i===o.s?o.t:i]:i!==o.t?r:o.k==='sub'?r.map((v,j)=>v-u*o.f*M[o.s][j]):u===1?r.map(v=>v/o.f):r.map(v=>v*(1+u*(1/o.f-1))));      // u 从 0 到 1：做到一半是什么样
 // 消到哪一级了：每一级打头的数在 [行, 列]；done 是不是已经消成台阶
 VV.stair=(M,n,eps=1e-9)=>{const P=[],z=v=>Math.abs(v)<=eps;let r=0,j=0;for(;j<n&&r<M.length;j++){if(M.slice(r).every(q=>z(q[j])))continue;if(z(M[r][j])||!M.slice(r+1).every(q=>z(q[j])))break;P.push([r,j]);r++}return {P,done:j===n||r===M.length}};
+VV.mul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,v,k)=>s+v*B[k][j],0)));      // 先动 B，再动 A：第 j 列是 B 的第 j 列被 A 再送一次
+VV.change=(A,B)=>VV.cols(VV.cols(VV.mul(A,B)).map(v=>VV.sols(B,v).x));            // 同一次动手，换到 B 这组基里怎么写
 VV.dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);VV.norm=a=>Math.sqrt(VV.dot(a,a));
 VV.cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 VV.add=(a,b,k=1)=>a.map((v,i)=>v+k*b[i]);VV.lerp=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
 
 /* ---------- 空间：一列数 [往右, 往前, 往上] 换成画面里的位置。往前是往屏幕里，往上是 y ---------- */
-// o：group、at 原点放在画面哪儿（或者 mid：正中间放在哪儿）、u 一格多大、lo hi 画到哪儿、yaw 整个转多少
+// o：group、at 原点放在画面哪儿（或者 mid：正中间放在哪儿）、u 一格多大、lo hi 画到哪儿、yaw 整个转多少、tilt 往镜头这边斜过来多少（平地斜着摆，旁边立着的墙照样正对镜头）
 VV.space=(S,o)=>{
-  const u=o.u||1,yaw=o.yaw||0,c=Math.cos(yaw),s=Math.sin(yaw);let [x,y,z]=o.at||[0,0,0];
-  if(o.mid){const m=o.lo.map((v,k)=>(v+o.hi[k])/2*u);[x,y,z]=[o.mid[0]-m[0]*c+m[1]*s,o.mid[1]-m[2],o.mid[2]+m[0]*s+m[1]*c]}
-  const F={id:o.group,u,lo:o.lo,hi:o.hi,yaw,O:V3(x,y,z)};
-  F.at=(v,dy=0)=>{const a=v[0]*u,b=-(v[1]||0)*u;return V3(x+a*c+b*s,y+(v[2]||0)*u+dy,z-a*s+b*c)};
-  F.inv=p=>{const X=p.x-x,Z=p.z-z;return [(X*c-Z*s)/u,-(X*s+Z*c)/u,(p.y-y)/u]};
+  const u=o.u||1,yaw=o.yaw||0,tilt=o.tilt||0,c=Math.cos(yaw),s=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt),R=(X,Y,Z)=>{const p=X*c+Z*s,q=Z*c-X*s;return [p,Y*ct-q*st,Y*st+q*ct]};let [x,y,z]=o.at||[0,0,0];
+  if(o.mid){const m=o.lo.map((v,k)=>(v+o.hi[k])/2*u),q=R(m[0],m[2],-m[1]);[x,y,z]=o.mid.map((v,k)=>v-q[k])}
+  const F={id:o.group,u,lo:o.lo,hi:o.hi,yaw,tilt,O:V3(x,y,z),up:V3(0,ct,st)};
+  F.at=(v,dy=0)=>{const q=R(v[0]*u,(v[2]||0)*u+dy,-(v[1]||0)*u);return V3(x+q[0],y+q[1],z+q[2])};
+  F.inv=p=>{const X=p.x-x,Y=(p.y-y)*ct+(p.z-z)*st,Z=(p.z-z)*ct-(p.y-y)*st;return [(X*c-Z*s)/u,-(X*s+Z*c)/u,Y/u]};
   F.dir=(a,b,k)=>F.at([a,b,k]).sub(F.O);
+  F.m4=()=>new THREE.Matrix4().makeBasis(F.dir(1,0,0),F.dir(0,1,0),F.dir(0,0,1)).setPosition(F.O);      // 格子里的坐标换成画面里的位置，写成一块矩阵
   F.box=(lo=o.lo,hi=o.hi)=>{const q={x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,z0:1e9,z1:-1e9};for(let i=0;i<8;i++){const p=F.at([i&1?hi[0]:lo[0],i&2?hi[1]:lo[1],i&4?hi[2]:lo[2]]);for(const a of 'xyz'){q[a+'0']=Math.min(q[a+'0'],p[a]);q[a+'1']=Math.max(q[a+'1'],p[a])}}return q};
   return F;
 };
-// 地上的格子：越远越淡，没有边。g.set(f) 可以把每个格点挪到别处（第3层用）
+// 地上的格子：越远越淡，没有边。它一直不动，会变形的那张网是 VV.lattice
 VV.floor=(S,F,o={})=>{
   const id=o.group||F.id,m=o.more===undefined?3:o.more,a0=F.lo[0]-m,a1=F.hi[0]+m,b0=F.lo[1]-m,b1=F.hi[1]+m,seg=[];
   for(let i=a0;i<=a1;i++)for(let j=b0;j<b1;j++)seg.push([i,j,i,j+1]);for(let j=b0;j<=b1;j++)for(let i=a0;i<a1;i++)seg.push([i,j,i+1,j]);
@@ -88,6 +92,39 @@ VV.floor=(S,F,o={})=>{
   seg.forEach((q,k)=>{const ax=(q[0]===q[2]&&q[0]===0)||(q[1]===q[3]&&q[1]===0);[[q[0],q[1]],[q[2],q[3]]].forEach(([a,b],e)=>{const p=F.at([a,b,0]),f=fade(a,b)*(ax?1.5:.62);pos.set([p.x,p.y,p.z],k*6+e*3);col.set([K.r*f,K.g*f,K.b*f],k*6+e*3)})});
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
   const L=new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));L.frustumCulled=false;S.add(id,L);return L;
+};
+/* ---------- 格子：空间自己的格子，画成一张网。交给它一块矩阵或者一个函数，它就照着变形 ---------- */
+// 线是 wireframe.js 画的：直接算在面上，拉得再歪也一样细，压成一张纸也不闪。没加载它也看得见，只是多出斜线
+// o：group、frame（VV.space）、lo hi 从哪画到哪（两个数是一张平的，三个数是一整块立体的）、div 一格再分几份（弯的要密一点）、
+//    color line 面和线的颜色、back 翻了面以后的 [面, 线]、opacity 面有多实、net 线有多实、width 线几个像素、ghost 没动过的那一份，只画淡淡的线
+// L.set(f, {at 整个搬到哪, lift 离地多高, k 亮度, flip 算不算翻了面（不写就看矩阵）})：f 是矩阵（一行一行的数组，几行几列都行），或者函数 v => 落在哪；不给就是没动
+VV.m4=M=>{const n=M[0].length,g=(i,j)=>j<n?M[i]?M[i][j]:0:i===j?1:0;return new THREE.Matrix4().set(g(0,0),g(0,1),g(0,2),0,g(1,0),g(1,1),g(1,2),0,g(2,0),g(2,1),g(2,2),0,0,0,0,1)};      // 少的行补 0；少的列补上原来的方向
+VV.wire=S=>root.Wireframe?S.wire||(S.wire=new root.Wireframe(THREE,S.renderer,{mode:'mix',edges:'quad',rule:o=>o.userData.wire?undefined:false}).install()):null;
+VV.lattice=(S,o)=>{
+  const F=o.frame,{lo,hi}=o,flat=lo.length<3,w=hi.map((v,i)=>v-lo[i]),c=hi.map((v,i)=>(v+lo[i])/2),n=w.map(v=>Math.max(1,Math.round(v*(o.div||1)))),fr=F.m4(),I=[[1,0],[0,1]],W=VV.wire(S),ghost=!!o.ghost;
+  const g=flat?new THREE.PlaneGeometry(w[0],w[1],n[0],n[1]):new THREE.BoxGeometry(w[0],w[1],w[2],n[0],n[1],n[2]);g.translate(c[0],c[1],flat?0:c[2]);const P=g.attributes.position,P0=P.array.slice();
+  if(!flat&&!ghost){const N=g.attributes.normal,t=new Float32Array(P.count*3);for(let i=0;i<P.count;i++)t.fill(Math.abs(N.getX(i))>.5?1:Math.abs(N.getY(i))>.5?.72:1.35,i*3,i*3+3);g.setAttribute('color',new THREE.BufferAttribute(t,3))}      // 三个方向的面深浅不一样，歪了也看得出是一整块
+  const front=[!W&&!ghost?o.line||'#9BD8FA':o.color===undefined?ghost?0x6B82AD:0x2F6EA5:o.color,o.line||'#9BD8FA'],back=o.back||[0x9A5A2C,'#FDBA74'],op=o.opacity===undefined?ghost?.8:flat?.32:.2:o.opacity;
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:front[0],vertexColors:!flat&&!ghost,transparent:!ghost,opacity:ghost?1:op,side:THREE.DoubleSide,depthWrite:false,wireframe:!W}));m.matrixAutoUpdate=false;m.frustumCulled=false;m.renderOrder=o.order||1;
+  Object.assign(m.userData,ghost?{wire:'frag',wireWidth:o.width||1,wireOpacity:op}:{wire:'mix',wireWidth:o.width||1.5,wireColor:front[1],wireOpacity:o.net||.9});S.add(o.group,m);
+  const B=ghost?null:PG.bars(S,{group:o.group,n:1,size:.045,color:new THREE.Color(front[1]).getHex()}),K=[...Array(flat?4:8)].map((_,i)=>V3(i&1?hi[0]:lo[0],i&2?hi[1]:lo[1],i&4?hi[2]:flat?0:lo[2])),q1=V3(),q2=V3();      // 压成一条线的时候，面没有了，补一根线
+  const at=new THREE.Matrix4(),L={m,line:B,flip:false,bent:false,set(f,e={}){
+    const fn=typeof f==='function';m.matrix.copy(fr);if(e.at||e.lift){const v=e.at||[0,0,0];m.matrix.multiply(at.makeTranslation(v[0],v[1],(v[2]||0)+(e.lift||0)/F.u))}
+    if(fn&&W&&!L.warm){L.warm=true;const q=m.parent,sc=new THREE.Scene(),rt=new THREE.WebGLRenderTarget(4,4),v=m.visible;sc.add(m);m.visible=true;W.render(sc,S.camera,{target:rt});rt.dispose();q.add(m);m.visible=v}      // 哪些边要画，只在第一次画的时候找：趁还平着先画一遍，弯了以后就不会多出斜线
+    if(fn){for(let i=0;i<P.count;i++){const v=f(flat?[P0[i*3],P0[i*3+1]]:[P0[i*3],P0[i*3+1],P0[i*3+2]]);P.setXYZ(i,v[0],v[1],v[2]||0)}P.needsUpdate=true;L.bent=true;L.flip=false}
+    else{if(L.bent){P.array.set(P0);P.needsUpdate=true;L.bent=false}const q=VV.m4(f||I);m.matrix.multiply(q);L.flip=(!flat||!f||f.length<3)&&q.determinant()<-1e-9}if(e.flip!==undefined)L.flip=e.flip;
+    if(!ghost){const q=L.flip?back:front;m.material.color.set(q[0]);m.userData.wireColor=q[1]}const k=e.k===undefined?1:e.k;m.material.opacity=ghost?1:op*k;m.userData.wireOpacity=(ghost?op:o.net||.9)*k;m.matrixWorldNeedsUpdate=true;
+    if(B){let n=0;if(!fn&&k>.01){const C=K.map(v=>v.clone().applyMatrix4(m.matrix));let a=C[0],b=C[0],d=0;C.forEach(p=>C.forEach(r=>{const w=p.distanceTo(r);if(w>d+1e-9){d=w;a=p;b=r}}));if(d>1e-6&&C.every(p=>q1.copy(p).sub(a).cross(q2.copy(b).sub(a)).length()<1e-4*d*d)){B.set(0,a,b);n=1}}B.end(n)}
+    return L}};
+  return L.set();
+};
+// 跟着歪：把几个分组整个搁进一片空间，再按矩阵拉歪。W.set(M, F, p)：M 同上，F 是哪片空间（VV.space，斜着摆的话跟着斜），p 是画面里的中心；W.off() 放回原样
+// 压扁了也留一点点厚，免得闪
+VV.warp=(S,...ids)=>{
+  const G=new THREE.Group(),a=new THREE.Matrix4(),R=new THREE.Matrix4(),q=new THREE.Matrix4(),P=new THREE.Matrix4().set(1,0,0,0,0,0,-1,0,0,1,0,0,0,0,0,1);G.matrixAutoUpdate=false;S.scene.add(G);ids.forEach(id=>S.group(id).objs.slice().forEach(o=>G.add(o)));
+  return {G,off(){G.matrix.identity();G.matrixWorldNeedsUpdate=true},set(M,F,p,e=.03){
+    q.copy(VV.m4(M));for(let j=0;j<3;j++)for(let i=0;i<3;i++){const k=j*4+i;q.elements[k]=q.elements[k]*(1-e)+(i===j?e:0)}
+    R.makeBasis(F.dir(1/F.u,0,0),F.dir(0,1/F.u,0),F.dir(0,0,1/F.u));G.matrix.makeTranslation(p.x,p.y,p.z).multiply(R).multiply(q).multiply(P).multiply(a.makeTranslation(-p.x,-p.y,-p.z));G.matrixWorldNeedsUpdate=true}};
 };
 // 刻度和三个方向的名字。o：names 三个名字、colors、up 要不要画往上那根、every 每几格写一个数
 VV.axes=(S,F,o={})=>{
@@ -101,13 +138,13 @@ VV.axes=(S,F,o={})=>{
   return {bars:B,labels:L,side:k=>nf.forEach(([l,j])=>l.p.copy(F.at([k*e*.95,j,0])))};      // side(1)：往前那排刻度挪到轴的右边，给往上那排让地方
 };
 
-// 名字贴在箭头尖外面，躺平的箭头贴在尖的上面或者下面：镜头转到哪边都不压着箭头，也不压着同一个方向接下去的路。和前面的名字、和 A 里的标签撞上了，就换个边。标签上记着 a、b：箭头的两头（l.p 就是 b）
+// 名字贴在箭头尖外面，躺平的箭头贴在尖的上面或者下面：镜头转到哪边都不压着箭头，也不压着同一个方向接下去的路。和前面的名字、和 A 里的标签撞上了，就换个边。标签上记着 a、b：箭头的两头（l.p 就是 b）；low：名字贴在尖的下面
 VV.beyond=(S,L,A=[])=>{
   const p=V3(),q=V3();
   S.onFrame(()=>{const used=[],size=l=>{if(l.w0!==l.h||!l.ww){l.w0=l.h;l.ww=l.el.offsetWidth;l.wh=l.el.offsetHeight}};A.forEach(l=>{if(!l.on||!l.el.textContent)return;size(l);q.copy(l.p).project(S.camera);used.push([(q.x+1)/2*S.W,(1-q.y)/2*S.H,l.ww/2-4,l.wh/2-2])});L.forEach(l=>{
     if(!l.on||!l.a)return;p.copy(l.a).project(S.camera);q.copy(l.b).project(S.camera);const x=(q.x-p.x)*S.W,y=(p.y-q.y)*S.H,d=Math.hypot(x,y),up=d<14;size(l);
     const ux=up?0:x/d,uy=up?-1:y/d,w=l.ww/2,h=l.wh/2,k=Math.min((w+7)/Math.max(1e-6,Math.abs(ux)),(h+8)/Math.max(1e-6,Math.abs(uy))),X=(q.x+1)/2*S.W,Y=(1-q.y)/2*S.H,sx=ux<0?-1:1;
-    const C=[Math.abs(uy)<.35?[ux*l.ww*.3,uy<.12?-h-10:h+10]:[ux*k,uy*k],[sx*(w+9),0],[sx*(w+9),-7],[sx*(w+9),7],[sx*w*.6,h+10],[sx*w*.6,-h-10],[-sx*(w+9),0]],free=([a,b],m)=>used.every(r=>Math.abs(X+a-r[0])>w+r[2]+3+m||Math.abs(Y+b-r[1])>h+r[3]+m);
+    const C=[l.low?[ux*l.ww*.45,h+9]:Math.abs(uy)<.35?[ux*l.ww*.3,uy<.12?-h-10:h+10]:[ux*k,uy*k],[sx*(w+9),0],[sx*(w+9),-7],[sx*(w+9),7],[sx*w*.6,h+10],[sx*w*.6,-h-10],[-sx*(w+9),0]],free=([a,b],m)=>used.every(r=>Math.abs(X+a-r[0])>w+r[2]+3+m||Math.abs(Y+b-r[1])>h+r[3]+m);
     const i=Math.max(0,C.findIndex((c,j)=>free(c,j===l.side?0:3))),[a,b]=C[i],m=`${b.toFixed(0)}px 0 0 ${a.toFixed(0)}px`;l.side=i;used.push([X+a,Y+b,w,h]);if(l.mk!==m){l.mk=m;l.el.style.margin=m}})});
 };
 // 受光、但不过曝的材质：颜色在亮处也不变味
@@ -308,13 +345,14 @@ VV.sky=(S,o)=>{
 
 /* ---------- 四周的星点：一大片小点，到得了的亮，到不了的暗 ---------- */
 // o：group、n 最多几颗、r 多大、lit 亮了什么颜色、dim 暗着什么颜色、halo 光晕多大
-// D.put([位置, ...]) 摆好；D.light(i => 亮几成, i => 过几秒再变)；D.skip = 第几颗先不画；D.near(e, 几个像素以内, i => 往后排几个像素) 鼠标边上是哪一颗
+// D.put([位置, ...]) 摆好；D.move([位置, ...]) 挪个地方，亮的还亮着；D.light(i => 亮几成, i => 过几秒再变)；D.skip = 第几颗先不画；D.near(e, 几个像素以内, i => 往后排几个像素) 鼠标边上是哪一颗
 VV.dots=(S,o)=>{
   const n=o.n,id=o.group,r=o.r||.05,gp=S.group(id),m=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshBasicMaterial({color:0xffffff}),n),lit=new THREE.Color(o.lit===undefined?0xFFE9A8:o.lit),dim=new THREE.Color(o.dim===undefined?0x4A6890:o.dim),glow=new THREE.Color(0xFFD877);
   const g=new THREE.BufferGeometry(),pos=new Float32Array(n*3),col=new Float32Array(n*3);g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
   const h=new THREE.Points(g,new THREE.PointsMaterial({size:(o.halo||.7)/Math.tan(S.camera.fov*Math.PI/360),map:NV.softTex(.3,64),vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));m.frustumCulled=h.frustumCulled=false;for(let i=0;i<n;i++)m.setColorAt(i,dim);m.count=0;S.add(id,m,h);
   const Q=[],M=new THREE.Matrix4(),c=new THREE.Color(),v=V3(),D={mesh:m,Q,skip:-1,k:1,glow:1,live:true};let last=-2;
   D.put=P=>{Q.length=0;P.forEach((p,i)=>{Q.push({p:p.clone(),a:0,b:0,w:0});pos.set([p.x,p.y,p.z],i*3)});g.setDrawRange(0,P.length);g.attributes.position.needsUpdate=true;D.live=true;return D};
+  D.move=P=>{P.forEach((p,i)=>{Q[i].p.copy(p);pos.set([p.x,p.y,p.z],i*3)});g.attributes.position.needsUpdate=true;D.live=true;return D};
   D.light=(f,wait)=>{const now=NV.clock();Q.forEach((q,i)=>{const b=f(i);if(b!==q.b){q.b=b;q.w=NV.RM||!wait?0:now+wait(i)}});D.live=true;return D};
   D.near=(e,px=16,bias)=>{const b=S.wrap.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;let k=-1,s=px;Q.forEach((q,i)=>{if(i===D.skip)return;v.copy(q.p).project(S.camera);if(v.z>1)return;const d=Math.hypot((v.x+1)/2*b.width-x,(1-v.y)/2*b.height-y)-(q.b>.5?3:0)+(bias?bias(i):0);if(d<s){s=d;k=i}});return k};
   gp.anim.push(()=>{D.live=true});

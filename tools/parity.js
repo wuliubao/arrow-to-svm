@@ -28,7 +28,21 @@ const JS={
   const s0=STAR[0],mix=(A,B,t)=>A.map((v,i)=>lerp(v,B[i],t));O['三份配方']=['I','P','Q'].map(k=>got(SETS[k],s0));O['半路上']=[['I','P'],['P','Q']].flatMap(([p,q])=>[.25,.5,.75].map(t=>got(mix(SETS[p],SETS[q],t),s0)));
   O['秩']=[D,P,W].map(M=>[rank(M),rank(cols(M))]);const h=cross(D[0],D[1]);O['横着的平面']=[h,S.filter(s=>dot(h,s)===0).length];const R=VV.rref(D);O['拆成两块']=D.map(q=>[0,1,2].map(j=>R.piv.reduce((t,c,i)=>t+q[c]*R.R[i][j],0)));O['贴上星星']=STAR.map(s=>[rank(D),rank(D.map((q,i)=>[...q,s[i]]))]);
   O['正好躺平']=[flatAll(),343**3,flatAll()/343**3];O['一百回']=[...Array(10)].map((_,i)=>draws(i+1,100).filter(isFlat).length);const w=draws(1,20000,false).map(apart);O['带小数的']=[w.filter(v=>v<1e-9).length,Math.min(...w)];
-  O['差一点点']=[1,.5,.2,.1,.05,.02,.01].map(h=>[h,need(h,d),total(need(h,d))]);O['十份油']=[1,.5,.3,.2,.1,.05].map(h=>within(h,10).length);O['曲线']=[inBent([1,-2,1]),inBent([2,-1,.5])];O['秩和白给']=[D,P,W].map(M=>[M[0].length,rank(M),VV.null(M).length]);return O}
+  O['差一点点']=[1,.5,.2,.1,.05,.02,.01].map(h=>[h,need(h,d),total(need(h,d))]);O['十份油']=[1,.5,.3,.2,.1,.05].map(h=>within(h,10).length);O['曲线']=[inBent([1,-2,1]),inBent([2,-1,.5])];O['秩和白给']=[D,P,W].map(M=>[M[0].length,rank(M),VV.null(M).length]);return O},
+ 3:()=>{
+  const {A1:a,A2:b,FREE:c,GOOD:d,F0:n,G3,G2,MOVE,BAD,MIRROR:F,BASE,BOX,Z1:z,STARS,P0,places,thick,part,slide,rot,spinTo,apart,press,FLOOR,big}=VM3,{cols,rank,dot,norm,add,lerp,combine,mul,change}=VV,O={},by=(v,k)=>v.map(q=>q*k),f0=v=>v.map(q=>q+0),I2=[[1,0],[0,1]];
+  const D=cols([a,b,c]),P=cols([a,b,d]),M=MOVE.skew.M,x=[2,1];O['落脚点']=[[1,0],[0,1],x].map(v=>combine(M,v));O['半路上']=[.25,.5,.75].map(t=>combine(part(M,t).ship,x));
+  const u=[1,1],v=[1,0],k=-1.5;O['线性']=[[combine(M,add(u,v)),add(combine(M,u),combine(M,v))],[combine(M,by(u,k)),by(combine(M,u),k)]];const L=['bend','far','move'].map(q=>BAD[q].f);O['不算']=L.map(g=>[g(add(u,v)),add(g(u),g(v)),f0(g([0,0]))]);
+  const mid=(g,p,q)=>norm(add(g(by(add(p,q),.5)),by(add(g(p),g(q)),.5),-1));O['正中间']=[...L.map(g=>mid(g,[-2,1],[2,1])),...L.map(g=>mid(g,[1,-2],[1,2]))];
+  const W=['long','turn','push','flip'].map(q=>MOVE[q].M),same=(p,q)=>+(Math.max(...p.flat().map((v,i)=>Math.abs(v-q.flat()[i])))<1e-9);O['两次']=W.flatMap(A=>W.map(B=>[mul(B,A),same(mul(A,B),mul(B,A))]));O['落点']=[combine(mul(W[1],W[0]),x),combine(mul(W[0],W[1]),x)];O['平地上转两次']=[mul(rot(.7),rot(1.1)),mul(rot(1.1),rot(.7))];
+  const S=['I','P','Q'].map(q=>BASE[q].B),s=[3,-1],got=(A,t)=>VV.sols(A,t).x;O['换基']=S.map(B=>change(F,B));O['同一颗星']=S.map(B=>[got(B,s),got(B,combine(F,s))]);O['各用各的基']=change(I2,mul(F,S[1])).map((r,i)=>r);O['换来换去不变的']=S.map(B=>{const C=change(F,B);return [rank(C),+(C[0][0]+C[1][1]).toFixed(12)+0]});
+  O['落在几处']=[places(D),places(P)];O['都在平面上']=Math.max(...G3.map(g=>Math.abs(dot(n,combine(D,g)))));O['三号躺下来']=[0,.25,.5,.75,1].map(t=>{const q=lerp(d,c,t);return [t,thick(q),places(cols([a,b,q]))]});
+  O['核']=f0(by(VV.null(D)[0],-1));O['掉在一起']=[...STARS.map(g=>combine(D,g)),add(STARS[0],STARS[1],-1)];const cnt={};G3.forEach(g=>{let q=g;while([q[0]+1,q[1]+1,q[2]-1].every(v=>Math.abs(v)<=2))q=add(q,z);cnt[q]=(cnt[q]||0)+1});O['一根一根']=[5,4,3,2,1].map(m=>[m,Object.values(cnt).filter(w=>w===m).length]);
+  const B=['good','free','down','up','line'].map(q=>BOX[q].M);O['留下和丢掉']=B.map(A=>{const r=rank(A),l=VV.null(A).length;return [A[0].length,r,l,+(l===0),+(r===A.length)]});O['各落在几处']=B.map(places);O['各丢了哪个方向']=B.map(A=>VV.null(A).map(f0));
+  const y=l=>add(add(P0,a,l[0]),b,l[1]),q1=y([1,1]),q2=y([-1,.5]),p1=[3,0,1];O['搬高的平面']=[q1,q2,[P0,q1,q2,add(q1,q2),add(q1,q2,-1),by(add(q1,q2),.5)].map(w=>dot(n,w))];O['换个落脚点']=[dot(n,p1),got(cols([a,b]),add(q1,p1,-1))];O['方程的解']=[-1,0,1,2].map(t=>add(STARS[0],z,t));
+  const t=VM3.DEF.t,mv=(A,w)=>v=>add(combine(A,v),w),R=MOVE.turn.M,w=[0,1];O['搬家']=[[0,0],[1,0],[0,1],[2,1]].map(mv(M,t));O['先搬再拉']=[combine(M,t),combine(M,add(x,t)),add(combine(M,x),combine(M,t))];O['两次搬家']=[mul(R,M),add(combine(R,t),w),mv(R,w)(mv(M,t)(x))];
+  O['船头']=[0,1].map(q=>spinTo(90,2,q).map(r=>+r[0].toFixed(12)+0));O['差几度']=[1,5,10,20,30,45,60,90].map(g=>[g,apart(g)]);O['两次半扁']=[90,60,45,30,10,1,0].map(g=>{const E=mul(press(g),FLOOR);return [g,rank(press(g)),rank(E),norm(combine(E,[1,0,0]))]});
+  const H=big(I2,[2,1]);O['写成一块']=[[0,0,0],[0,0,1],[0,0,2],[1,1,1]].map(q=>combine(H,q));O['两块一乘']=mul(big(R,w),big(M,t));return O}
 };
 (async()=>{
   const want=process.argv.slice(2),list=want.length?want:Object.keys(JS);let bad=0;
