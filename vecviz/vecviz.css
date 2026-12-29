@@ -53,6 +53,7 @@ header .bk b{color:var(--ink);font-weight:600}
 .lb.pt{font-size:13px;font-weight:600;color:var(--ice);font-variant-numeric:tabular-nums}
 .lb.st{font-size:13px;font-weight:600;color:#FFE9A8;font-variant-numeric:tabular-nums}
 .lb.bad{font-size:13px;font-weight:600;color:#FB7185;font-variant-numeric:tabular-nums}
+.lb.n6{font-size:17px}
 .lb.eq{font:600 15px/1.2 "Instrument Sans","Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
 
 /* 名字对照表 */
@@ -68,4 +69,4 @@ header .bk b{color:var(--ink);font-weight:600}
 .crs .cl b{text-align:center}.crs .cl .cn{width:20px;height:20px;margin:0;vertical-align:middle}
 .crs .cl a{display:inline;padding:0;border:0;background:none;color:var(--gold);text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(246,196,83,.5)}
 @media(max-width:520px){.crs .cl{grid-template-columns:3.9em minmax(0,1fr);gap:10px;padding:10px 12px}}
-@media(max-width:600px){.stage .lb.eq{font-size:12px}.stage .lb.pt,.stage .lb.st,.stage .lb.bad{font-size:11px}}
+@media(max-width:600px){.stage .lb.n6{font-size:13px}.stage .lb.eq{font-size:12px}.stage .lb.pt,.stage .lb.st,.stage .lb.bad{font-size:11px}}

@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>从一支箭头到支持向量机 第1层</title>
+<meta name="description" content="不靠试，怎么把各开几份一步一步解出来？拿一行减掉几份另一行，墙上消一个数，平面就绕着答案转一下。矩阵乘法、高斯消元、没有解、数不完的解、逆矩阵、转置。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wuliubao/skills@nnviz--v1.1.0/plugins/nnviz/skills/nnviz-teaching-style/assets/nnviz.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wuliubao/coin-to-graph@655a2299c12aaeda599edd32feac415671906a13/pgviz/pgviz.css">
+<link rel="stylesheet" href="vecviz/vecviz.css">
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第1层：倒着找</h1>
+<p>第0层先定好各开几份，再看停在哪儿。这一层倒过来：星星就在那儿，份数怎么算出来？不靠试，拿一行去减另一行，把数一个一个消成 0，剩下的数自己就是答案。</p>
+<p class="bk"><b>对着书看：</b>2.2 矩阵，2.3 解线性方程组</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key"><span data-key="cut">墙上一行是一个方程：<i class="r" style="background:var(--r1)"></i>第1行 <i class="r" style="background:var(--r2)"></i>第2行 <i class="r" style="background:var(--r3)"></i>第3行，隔开的那一列是星星，镶绿边的是打头的数。左边一行一张平面，绿球是它们的交点。把墙上的一行拖到另一行身上，就减掉正好的份数。</span><span data-key="fk" hidden>左边一面墙，上面一面墙，乘出来的在右下角。点右下角的数，看它是哪一行、哪一列凑出来的。</span><span data-key="tiny" hidden>石台上一个点是一种开法，一条线是一个方程，交点是答案。右边是同样这两个方程写成的墙。</span><span data-key="count" hidden>一格方块一个数，越亮越大，压暗的是 0。白线是台阶，右边单独那一列最后变成答案。</span><span data-key="sweep" hidden>石台上一个点是一种猜法，粉球是现在猜到的地方，绿球是答案。</span>拖空白处转镜头，滚轮缩放。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span id="uA">解</span><output id="rA">—</output></div><div><span id="uB">打头的数</span><output id="rB">—</output></div><div><span id="uC">动了几刀</span><output id="rC">—</output></div><div><span id="uD">有几个解</span><output id="rD">—</output></div></div>
+    <div>
+      <div class="seg" role="group" aria-label="动哪一行"><span>动哪一行</span><button type="button" data-t="0">第1行</button><button type="button" data-t="1">第2行</button><button type="button" data-t="2">第3行</button></div>
+      <div class="seg" role="group" aria-label="减掉哪一行"><span>减掉谁</span><button type="button" data-s="0">第1行</button><button type="button" data-s="1">第2行</button><button type="button" data-s="2">第3行</button></div>
+      <label class="row" for="sF"><span>减几份</span><input type="range" id="sF" min="-2" max="2" step="0.01" value="0"><output id="vF">0</output></label>
+    </div>
+    <div>
+      <div class="seg" role="group" aria-label="三号推进器"><span>三号换成</span><button type="button" data-third="good">(0, 1, 2)</button><button type="button" data-third="dep">(1, 2, 1)</button></div>
+      <div class="seg" role="group" aria-label="星星放在哪儿"><span>星星放在</span><button type="button" data-star="0">(3, 4, 3)</button><button type="button" data-star="1">(3, 3, 1)</button></div>
+      <div class="btns"><button type="button" class="pri" id="bNext">消下一个数</button><button type="button" id="bSwap">对调这两行</button><button type="button" id="bUndo">退一步</button><button type="button" id="bReset">放回原样</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="消元、回代和逆矩阵的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <div class="proof" id="proof" hidden></div>
+  <div class="coin" id="coin" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>打头的数太小</b>打头的数只有 10⁻¹⁷，照着规矩消，电脑算出来一号是 0，正确的是 1。先把两行对调，就对了。</span><button type="button" data-try="tiny">设好这个场景</button></li>
+    <li><span><b>消元省了多少</b>20 个未知数，消元只要乘除 3,060 次。一项一项展开，一秒十亿次也要算 2,782 年。</span><button type="button" data-try="count">设好这个场景</button></li>
+    <li><span><b>不消元，一趟一趟凑</b>先随便猜，每个方程只改自己管的那个数，来回改。20 个未知数，7 趟就差不到百万分之一。</span><button type="button" data-try="sweep">设好这个场景</button></li>
+  </ol>
+  <p class="note">推进器和星星还是第0层那几个。页面上的数都和 <code>ref/layer1.py</code> 对过。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>两面墙相乘</b><span>第3层，先拉一下、再拉一下，合成一次拉完，就是这么乘。</span></div>
+    <div><b>台阶有几级</b><span>第2层给它起名叫秩：这几支箭头真正撑起了几维。</span></div>
+    <div><b>打头的数</b><span>第6层把它们连乘起来，就知道格子放大了几倍。</span></div>
+    <div><b>solve 和倒回去的墙</b><span>第3层换一组箭头写同一个地方，第15层算一片云有多高，都要先解一次方程。</span></div>
+    <div><b>横过来，还是自己</b><span>第8层专挑这种对称的墙，能开平方，还能找出不转弯的方向。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>消元动的是平面，答案没动</b>每一刀都让一张平面绕着交线转，交点一直在线上。而且每一刀都能倒着补回去，所以解不会多出来，也不会丢。</div>
+    <div><b>先后不能换</b>A X 和 X A 一般不一样，多半连乘都乘不了：左边那面墙有几列，上面那面墙就得有几行。</div>
+    <div><b>解方程用不着先求逆</b>20 个未知数，消元 3,060 次乘除就完了；先求出逆矩阵再乘，要 8,400 次。逆矩阵是拿来想事情的，真算的时候用 solve。</div>
+    <div><b>方方正正的墙，也不一定倒得回去</b>三号换成白给的，墙还是 3 行 3 列，逆矩阵就没有了。行数和列数不一样的，更没有。</div>
+  </div>
+</div>
+<div class="names">
+  <h2>书上叫什么</h2>
+  <table>
+    <thead><tr><th>这一页说的</th><th>书上叫</th><th>英文</th></tr></thead>
+    <tbody>
+      <tr><td>一列一列各飞一趟，停的地方并排</td><td>矩阵乘法</td><td>matrix multiplication</td></tr>
+      <tr><td>斜着一排 1，乘谁都等于没动</td><td>单位矩阵</td><td>identity matrix</td></tr>
+      <tr><td>星星贴在最右边的那面墙</td><td>增广矩阵</td><td>augmented matrix</td></tr>
+      <tr><td>减掉几份另一行，两行对调，整行放大缩小</td><td>初等变换</td><td>elementary transformations</td></tr>
+      <tr><td>一刀一刀往下消</td><td>高斯消元</td><td>Gaussian elimination</td></tr>
+      <tr><td>每一级打头的数</td><td>主元</td><td>pivot</td></tr>
+      <tr><td>消成台阶；再摆正，打头的都是 1</td><td>行阶梯形；行最简形</td><td>(reduced) row-echelon form</td></tr>
+      <tr><td>一个解；全部的解</td><td>特解；通解</td><td>particular, general solution</td></tr>
+      <tr><td>倒回去的那面墙</td><td>逆矩阵</td><td>inverse</td></tr>
+      <tr><td>沿着对角线翻个面</td><td>转置</td><td>transpose</td></tr>
+      <tr><td>翻过来还是自己</td><td>对称矩阵</td><td>symmetric matrix</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>照着《机器学习的数学基础》（Deisenroth、Faisal、Ong）的章节往下走。带硬币的那几节，在《从一枚硬币到概率图》里讲过，点开直接到那一步。讲法、画面、例子和代码是重新写的。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/skills@nnviz--v1.1.0/plugins/nnviz/skills/nnviz-teaching-style/assets/nnviz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/skills@mvworld--v2.0.0/plugins/mvworld/skills/mvworld-env-style/assets/mvworld/mvworld.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/skills@pleintoon--v1.1.0/plugins/pleintoon/skills/pleintoon-render-style/assets/pleintoon/pleintoon.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/coin-to-graph@655a2299c12aaeda599edd32feac415671906a13/pgviz/pgviz.js"></script>
+<script src="vecviz/vecviz.js"></script>
+<script src="vecviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z),N=VV.num,Q=VV.frac,vec=VV.vec,fv=VV.fvec,hex=VV.hex,T=VV.tf,COL=VV.COL,ROW=VV.ROW,NTH=VV.NTH,DIR=VV.DIR,clamp=PG.clamp,TALL=PG.tall(),GOLD=0xFFE9A8;
+
+/* ---------- 算（和 ref/layer1.py 逐行对应） ---------- */
+const GOOD=[[2,-1,0],[1,1,1],[0,1,2]],DEP=[[2,-1,1],[1,1,2],[0,1,1]],STARS=[[3,4,3],[3,3,1]],I3=[[1,0,0],[0,1,0],[0,0,1]],X3=[[2,2,1],[1,1,0],[1,0,1]];      // 三支推进器、三号白给的、两颗星、走一格的三颗星、三份配方
+const mul=(P,W)=>P.map(r=>W[0].map((_,j)=>r.reduce((s,v,k)=>s+v*W[k][j],0))),tr=P=>P[0].map((_,j)=>P.map(r=>r[j])),beside=(P,W)=>P.map((r,i)=>r.concat(W[i]));
+const cutAll=(M,L)=>L.reduce((W,o)=>VV.cut(W,o),M),inv=P=>cutAll(beside(P,I3),VV.cuts(beside(P,I3),3)).map(r=>r.slice(3));
+const two=([[a,p,u],[d,q,v]])=>{const k=d/a,y=(v-k*u)/(q-k*p);return [(u-p*y)/a,y]};      // 两行两列，照规矩消，不挑打头的数
+const work=n=>{let k=0;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)k+=1+(n-i-1)+1;for(let i=0;i<n;i++)k+=(n-i-1)+1;return k};      // 消元加回代，乘除几次
+const expand=n=>{let k=0;for(let m=2;m<=n;m++)k=m*(k+1);return k},cramer=n=>(n+1)*expand(n)+n,years=n=>cramer(n)/1e9/(365.2425*86400);      // 行列式照一行一项一项展开
+const sweep=(P,b,x0)=>{const x=x0.slice();for(let i=0;i<b.length;i++){let s=b[i];for(let j=0;j<b.length;j++)if(j!==i)s-=P[i][j]*x[j];x[i]=s/P[i][i]}return x};      // 每个方程只改自己管的那个数，改完马上用
+const dominant=(n,seed)=>{const r=NV.rng(seed),P=[...Array(n)].map(()=>[...Array(n)].map(()=>r()*2-1));for(let i=0;i<n;i++){let s=0;for(let j=0;j<n;j++)if(j!==i)s+=Math.abs(P[i][j]);P[i][i]=1.5*s}const t=[...Array(n)].map(()=>Math.floor(r()*10-5+.5));return [P,t,P.map(q=>q.reduce((s,v,j)=>s+v*t[j],0))]};
+const errs=k=>{const [P,t,g]=dominant(20,3),E=[Math.max(...t.map(Math.abs))];let x=t.map(()=>0);for(let i=0;i<k;i++){x=sweep(P,g,x);E.push(Math.max(...x.map((v,j)=>Math.abs(v-t[j]))))}return E},ERR=errs(12);
+
+/* ---------- 现在的场景 ---------- */
+// M：墙上的数；H：做过的每一刀；op、u：正在做的这一刀，做到几成；id：每一行原来是第几行；R：各开几份
+const DEF={third:'good',b:[3,4,3],rhs:1,t:1,s:0,f:0,stars:3,cell:[1,0],col:-1,done:3,pair:'ax',flip:0,any:false,at:[3,4,3],m:17,swap:false,n:20,own:'x',k:0};
+const cfg=Object.assign({},DEF);let M=[],H=[],op=null,u=0,id=[0,1,2],R=[0,0,0];
+const left=()=>cfg.third==='good'?GOOD:DEP,raw=()=>beside(left(),cfg.rhs===3?I3:cfg.b.map(v=>[v])),show=()=>op&&op.k!=='swap'?VV.cut(M,op,u):M,film=()=>E.film||VV.film(null);
+const fresh=()=>{M=raw();H=[];op=null;u=0;id=[0,1,2]};
+const commit=()=>{if(op&&op.back)op=null;if(op){if(op.auto)u=1;const o=op,f=o.k!=='sub'||Math.abs(o.f*u)>1e-9;if(f){const w=u>=1?o:Object.assign({},o,{f:o.f*u});H.push({op:w,M,id:id.slice()});M=VV.cut(M,w);if(o.k==='swap'){id=id.slice();[id[o.t],id[o.s]]=[id[o.s],id[o.t]]}}}op=null;u=0;cfg.f=0};
+const rest=l=>l===1?VV.cuts(M,3,{up:false,div:false}):l===2?VV.cuts(M,3,{div:false}):l===3?VV.cuts(M,3):[];      // 消成台阶、往上摆正、打头的除成 1，还差哪几刀
+const jump=l=>rest(l).forEach(o=>{op=o;u=1;commit()});
+const lead=(r,W=M)=>W[r].findIndex((v,j)=>j<3&&Math.abs(v)>1e-9),need=(t,s)=>{const j=lead(s);return j<0||t===s?0:M[t][j]/M[s][j]};      // 减几份，正好把打头那一格消成 0
+// 墙上看得出来的答案：还没消成台阶就说不准
+const read=(W=M)=>{
+  const {P,done}=VV.stair(W,3);if(!done)return {k:'',P};const bad=W.slice(P.length).some(r=>r.slice(3).some(v=>Math.abs(v)>1e-9));if(bad)return {k:'none',P};
+  if(P.length<3)return {k:'many',P};return {k:'one',P,x:VV.sols(W.map(r=>r.slice(0,3)),W.map(r=>r[3])).x};
+};
+const NL=[-1,-1,1],X0=[2,1,0],HOW={one:'正好一个',none:'没有',many:'无穷多个','':'还看不出来'},say=o=>o.k==='sub'?`第 ${o.t+1} 行${o.f<0?'加上':'减掉'} ${Q(Math.abs(o.f))} 份第 ${o.s+1} 行`:o.k==='swap'?`第 ${o.t+1}、${o.s+1} 行对调`:`第 ${o.t+1} 行除以 ${Q(o.f)}`;
+const up=n=>String(n).replace(/[-\d]/g,c=>c==='-'?'⁻':'⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]),big=v=>{const a=Math.abs(v),g=v<0?'−':'';if(a<1e-300)return '0';if(a>=1e-3&&a<99999.5)return a>=1000?PG.th(v):N(v,a<1?3:2);const e=Math.floor(Math.log10(a)+1e-12),m=a/10**e;return m<1.0005||m>9.9995?`${g}10${up(m>5?e+1:e)}`:`${g}${m.toFixed(1)}×10${up(e)}`};      // 太大太小的数写成 10 的几次方
+
+/* ---------- 写式子 ---------- */
+const mt=(W,c)=>`\\begin{bmatrix}${W.map((r,i)=>r.map((v,j)=>{const k=c&&c(i,j);return k?`\\textcolor{${hex(k)}}{${T(v)}}`:T(v)}).join('&')).join('\\\\')}\\end{bmatrix}`,wall=()=>mt(show(),(i,j)=>j>2?GOLD:0),vt=a=>mt(a.map(v=>[v]));
+const cellSay=()=>{const [P,W]=pairs(),[r,c]=cfg.cell;return `第 ${r+1} 行第 ${c+1} 列：${P[r].map((v,k)=>`${neg(v)}×${neg(W[k][c])}`).join(' + ')} = <b>${N(mul(P,W)[r][c])}</b>`},neg=v=>v<0?`(${N(v)})`:N(v);
+const pairs=()=>cfg.pair==='ax'?[GOOD,X3]:cfg.pair==='xa'?[X3,GOOD]:[tr(GOOD),GOOD];
+const line=(r,x='x')=>{let t='';r.slice(0,3).forEach((v,j)=>{if(Math.abs(v)<1e-9)return;const a=Math.abs(v);t+=`${v<0?(t?' - ':'-'):t?' + ':''}${Math.abs(a-1)<1e-9?'':T(a)+'\\,'}${x}_${j+1}`});return `${t||'0'} = ${T(r[3])}`};
+
+/* ---------- 步骤 ---------- */
+const B={},E={},S_=()=>X.S,rad=a=>a*Math.PI/180,dir=(az,el)=>PG.dir(Math.sin(rad(az))*Math.cos(rad(el)),Math.sin(rad(el)),Math.cos(rad(az))*Math.cos(rad(el))),YAW=-122,AZ=TALL?0:-7;      // 石台转到 −122 度，每一刀前后三张平面都不会侧成一条线
+const cube=(el=27)=>()=>PG.fit(S_(),[B.cube,cfg.rhs===3?B.wide:B.wall],dir(AZ,E.look?5:el),TALL?{t:.04,b:.04}:{}),CW=['cube','wall'];
+const STEPS=[
+{t:'全程总览',on:CW,cfg:{},lv:[0,3],code:['cut','back'],cam:cube(),play:()=>cutTo(3),
+ d:'第0层靠试，靠找交点。这一页不靠试。把箭头和星星写成一面墙，一行就是一个方程；拿一行减掉几份另一行，就能把一个数消成 0。墙上消一个数，左边就有一张平面转一下，每次都绕着绿球转。消到最后，三张平面全摆正了，右边那一列就是答案：一号 2 份，二号 1 份，三号 1 份。',
+ f:()=>['A x = b',wall()],
+ fw:'一共七刀，四刀减、三刀除。平时直接调用的 np.linalg.solve，里面做的就是这件事。'},
+{t:'三颗星一起问',on:()=>cfg.pair==='ax'?['sky','ship','star','fk']:['fk'],cfg:{},lv:[0,0],code:['X','mul'],own:'mul',az:0,
+ cam:()=>cfg.pair==='ax'?PG.fit(S_(),[B.sky,B.fk],dir(-3,17)):PG.fit(S_(),[B.fk],dir(0,8)),play:()=>flights(),
+ d:'先认认两面墙怎么乘。推进器那面墙叫 A，第0层见过。三颗星，各有各的配方，三份配方并排立起来，也是一面墙，叫 X。船照第一列飞一趟，停的地方记成第一列；三趟飞完，停的地方并排，就是第三面墙 B，写成 A X = B。单看 B 里的一格：横着对过去是 A 的一行，竖着对上去是 X 的一列，对应相乘再加起来。所以 A 有几列，X 就得有几行：有几支推进器，就得有几个份数。',
+ f:()=>{const [P,W]=pairs(),[r,c]=cfg.cell,n=cfg.pair==='ax'?cfg.stars:3,cl=q=>q.map(v=>v.slice(0,n));return [`${{ax:'A\\,X = B',xa:'X A',ata:'A^{\\mathsf T}A'}[cfg.pair]}`,`${mt(P,i=>i===r?0x00F2A9:0)}${mt(cl(W),(i,j)=>j===c?0x00F2A9:0)}`,`= ${mt(cl(mul(P,W)),(i,j)=>i===r&&j===c?0x00F2A9:0)}`,{say:cellSay()}]},
+ fw:'第3层，先拉一下、再拉一下，合成一次拉完，也是这么乘出来的。'},
+{t:'往下消',on:CW,cfg:{},lv:[0,1],code:['cut'],own:'down',cam:cube(),
+ play:()=>{const L=rest(1);film().run([{d:0,gap:.7},seg(L[0]),{d:1.5,on:()=>look(true),gap:.7},...L.slice(1).map(o=>seg(o,{gap:.9})),{d:1.4,on:()=>look(false)}])},
+ d:'回到一颗星，把它贴在墙的最右边，一行就是一个完整的方程。第 2 行减掉半份第 1 行，打头的 1 成了 0，这一行里再也没有一号。左边，第 2 张平面绕着它和第 1 张的交线转，转到和一号那根轴平行。交线没动，绿球就没动。顺着一号看过去，后两张平面成了两条线，三个未知数的题，变成了两个未知数的。再拿第 3 行减掉 2/3 份第 2 行，墙就成了台阶。',
+ f:()=>[wall(),{say:op?say(op):H.length?`刚做完：<b>${say(H[H.length-1].op)}</b>`:'第 2 行打头的 1，要怎么变成 0？'}],
+ proof:()=>{const x=VV.sols(left(),cfg.b).x;if(!x||cfg.third!=='good')return null;const [a1,a2]=left(),[b1,b2]=cfg.b,k=op&&op.k==='sub'&&op.t===1&&op.s===0?op.f*u:.5,n=VV.add(a2,a1,-k);return {title:'减几份，交点都不动',rows:[
+  {t:'a_1\\cdot x = b_1,\\ \\ a_2\\cdot x = b_2',s:`交点 x = ${fv(x)}，第 1、第 2 张平面都过它`,l:[VV.dot(a1,x),VV.dot(a2,x)],r:[b1,b2]},
+  {t:'(a_2 - k\\,a_1)\\cdot x = a_2\\cdot x - k\\,(a_1\\cdot x)',s:`先减再乘，和先乘再减，一样。现在 k = ${Q(k)}`,l:VV.dot(n,x),r:VV.dot(a2,x)-k*VV.dot(a1,x)},
+  {t:'(a_2 - k\\,a_1)\\cdot x = b_2 - k\\,b_1',s:'墙上右边那个数也减了 k 份，所以转完的平面还是过 x。k 是几都成立',l:VV.dot(n,x),r:b2-k*b1},
+  {t:'(a_2 - k\\,a_1) + k\\,a_1 = a_2',s:'再加回去，又是原来的第 2 行。能倒回去，就没有多出解，也没有丢掉解',l:VV.add(n,a1,k),r:a2}]}},
+ fw:'每一级打头的那个数，叫主元：2、1.5、4/3。第6层会把它们连乘起来，得 4，那是格子放大的倍数。'},
+{t:'往回代',on:CW,cfg:{},lv:[1,3],code:['back'],own:'back',cam:cube(),play:()=>cutTo(3),
+ d:'台阶最底下那一级，只剩三号一个未知数：4/3 份三号等于 4/3，三号就是 1 份。往上一级，三号已经知道了，减掉它那一份，只剩二号，也是 1 份。再往上，一号 2 份。画面上是平面从下往上，一张一张摆正，每张只管一个旋钮。每一行再除以自己打头的数，斜着一排全成了 1，右边那一列就是配方。',
+ f:()=>{const W=VV.cuts(raw(),3,{up:false,div:false}).reduce((q,o)=>o.M,raw()),x=[0,0,0],o=[];if(read(W).k!=='one')return [wall()];
+  for(let i=2;i>=0;i--){let s=W[i][3],t=T(W[i][3]);for(let j=i+1;j<3;j++)if(Math.abs(W[i][j])>1e-9){s-=W[i][j]*x[j];const k=-W[i][j];t+=`${k<0?' - ':' + '}${Math.abs(Math.abs(k)-1)<1e-9?'':T(Math.abs(k))+'\\times '}${T(x[j])}`}x[i]=s/W[i][i];o.push(`\\textcolor{${hex(COL[i])}}{x_${i+1}} = ${i<2?`(${t})`:t}\\div ${T(W[i][i])} = ${T(x[i])}`)}return o},
+ coin:[['layer1-line.html#s3','第1层第 3 步：342 只企鹅压成两个方程，一次解出一条直线']],
+ fw:'solve 拆完了：往下消，往回代。后面好几层都要用它。'},
+{t:'没有解',on:CW,cfg:{third:'dep'},lv:[0,1],code:['rref','none'],own:'none',cam:cube(),play:()=>{const L=rest(1);film().run([{d:0,gap:.8},seg(L[0],{gap:1.9}),...L.slice(1).map(o=>seg(o))],again)},
+ d:'换上第0层那个白给的三号，往右 1、往前 2、往上 1。第一刀下去，第 2 张平面转到和第 3 张平行，隔着 0.94，永远碰不上。第二刀下去，第 3 张越滑越远，滑出了画面；墙上最后一行，左边全是 0，右边还剩 4/3。不管各开几份，左边都是 0，却要等于 4/3，办不到。消到底，只要冒出这样一行，就是没有解。',
+ f:()=>[wall(),read().k==='none'?`0\\,x_1 + 0\\,x_2 + 0\\,x_3 = \\textcolor{#FB7185}{${T(M[read().P.length][3])}}`:{say:'还没消完，看不出来'}],
+ fw:'右边那一列也有了打头的数，这是没有解的记号。第5层不死心，改问最近能到哪儿。'},
+{t:'数不完的解',on:CW,cfg:{third:'dep',b:[3,3,1]},lv:[0,3],code:['rref','many'],own:'many',cam:cube(),play:()=>cutTo(3,{then:()=>film().run([{d:0,gap:.5},{d:1.6,f:v=>{R=VV.add(X0,NL,v)},gap:.5},{d:2.2,f:v=>{R=VV.add(X0,NL,1-2*v)},gap:.5},{d:2.2,f:v=>{R=VV.add(X0,NL,2*v-1)}}],again)}),
+ d:'星星挪到 (3, 3, 1)，再消一遍。第一刀下去，后两张平面叠成了一张。第二刀，最后一行全成了 0：0 = 0，这个方程是白给的。台阶只有两级，第三列没有打头的数，三号随便拧。让三号开 0 份，往回代，得 (2, 1, 0)，这是一个解。右边当成 0，让三号开 1 份，得 (−1, −1, 1)，这是一份“等于没开”。一个解，加上任意多份“等于没开”，就是全部的解。',
+ f:()=>[wall(),`x = ${vt(X0)} + ${T(R[2])}${vt(NL)} = ${vt(R)}`],
+ proof:()=>{if(cfg.third!=='dep'||cfg.b[0]!==3||cfg.b[1]!==3||cfg.b[2]!==1)return null;const P=left(),y=R,d=VV.add(y,X0,-1);return {title:'全部的解都在这条线上',rows:[
+  {t:'A x_0 = b,\\ \\ A y = b',s:`x₀ = ${vec(X0)} 是一个解。再拿来随便一个解，现在 y = ${fv(y)}`,l:VV.combine(P,y),r:cfg.b},
+  {t:'A(y - x_0) = b - b = 0',s:`两个解一减，得 ${fv(d)}，照它开，等于没开`,l:VV.combine(P,d),r:[0,0,0]},
+  {t:'d_1 = -d_3,\\ \\ d_2 = -d_3',s:'等于没开的开法，把右边当成 0 消一遍：前两级说，一号、二号都得跟着三号走',l:[d[0],d[1]],r:[-d[2],-d[2]]},
+  {t:'y = x_0 + d_3\\,(-1,-1,1)',s:'所以再来多少个解，都是第一个解加几份 (−1, −1, 1)，一个也跑不掉',l:y,r:VV.add(X0,NL,d[2])}]}},
+ fw:'第2层会数台阶有几级。级数，就是这几支箭头真正撑起来的维数。'},
+{t:'倒回去的那面墙',on:()=>['wide',...(cfg.any?['sky','ship','star']:['near','ship','star'])],cfg:{rhs:3},lv:[0,3],code:['solve','inv'],own:'inv',az:0,
+ cam:()=>PG.fit(S_(),[cfg.any?B.sky:B.near,B.wide],dir(-6,cfg.any?17:26)),play:()=>cutTo(3,{d:1,gap:.3,wait:.6,then:()=>units()}),
+ d:'星星一挪，就得从头再消一遍。能不能只消一次？右边不贴一颗星，贴三颗：往右一格、往前一格、往上一格。一块儿消，左边消成斜着一排 1，右边留下来的三列，就是走这一格要开的配方。这面墙叫逆矩阵，写成 A⁻¹。以后星星在哪儿，就往右几格开几份第一列，往前几格开几份第二列，往上几格开几份第三列，一乘就有，不用再消。',
+ f:()=>{const V=left()===GOOD?inv(GOOD):null;if(!V)return [wall(),{say:'左边消出了一行全是 0，成不了斜着一排 1，这面墙倒不回去'}];const b=cfg.any?cfg.at:I3.map((_,i)=>I3[i][Math.max(0,cfg.col)]);return [`A^{-1} = \\tfrac14${mt(V.map(r=>r.map(v=>4*v)))}`,`x = A^{-1}b = A^{-1}${vt(b)} = ${vt(VV.combine(V,b))}`]},
+ proof:()=>{if(cfg.third!=='good')return null;const L=VV.cuts(beside(GOOD,I3),3),E1=VV.cut(I3,L[0]),EE=cutAll(I3,L),V=inv(GOOD),b=cfg.any?cfg.at:[3,4,3];return {title:'右边留下来的，为什么就是逆',rows:[
+  {t:'E_1 A = A_1',s:'一刀也能写成一面墙：在单位矩阵上砍同样一刀，得到 E₁。拿它乘 A，和直接在 A 上砍一刀一样',l:mul(E1,GOOD),r:VV.cut(GOOD,L[0])},
+  {t:'E_7\\cdots E_2E_1 A = I',s:'七刀连着乘，左边成了单位矩阵',l:mul(EE,GOOD),r:I3},
+  {t:'E_7\\cdots E_2E_1 I = A^{-1}',s:'右边那三颗星挨的是同样七刀，剩下的正是这七刀乘在一起',l:mul(EE,I3),r:V},
+  {t:'A^{-1}b = A^{-1}A\\,x = x',s:`所以乘一下就倒回去了。星星在 ${vec(b)}`,l:VV.combine(V,b),r:VV.sols(GOOD,b).x}]}},
+ fw:'三号换成白给的 (1, 2, 1) 试试：左边消不出斜着一排 1，倒不回去。第3层会看到，那是因为有一个方向被压没了。'},
+{t:'横过来写',on:['fk'],cfg:{},lv:[0,0],code:['X','tr'],own:'flip',az:0,cam:()=>PG.fit(S_(),[B.fk],dir(E.fl>.02&&E.fl<.98?-14:0,E.fl>.02&&E.fl<.98?16:8),{t:.05,b:.05}),play:()=>film().run([{d:0,gap:1},turn(1)]),
+ d:'把一面墙沿着对角线翻个面，行变成列，列变成行，叫转置，写成 Aᵀ。原来一列是一支推进器，翻过来一行是一支。三面墙一起翻，看仔细：A 从左边翻到了上面，X 从上面翻到了左边。所以乘积翻个面，先后要对调：(A X)ᵀ = Xᵀ Aᵀ，数一个没变。再看 Aᵀ 乘 A，翻过来还是它自己，这叫对称。',
+ f:()=>cfg.pair==='ata'?['(A^{\\mathsf T}A)^{\\mathsf T} = A^{\\mathsf T}A',mt(mul(tr(GOOD),GOOD))]:['(A X)^{\\mathsf T} = X^{\\mathsf T}A^{\\mathsf T}',`${mt(tr(X3))}${mt(tr(GOOD))}`,`= ${mt(tr(mul(GOOD,X3)))}`],
+ proof:()=>{const [P,W]=pairs(),[r,c]=cfg.cell,n=cfg.pair==='ax'?['A','X']:['A^{\\mathsf T}','A'],m=cfg.pair==='ax'?['A','X']:['Aᵀ','A'];return {title:'为什么先后要对调',rows:[
+  {t:`(${n.join('\\,')})_{${r+1}${c+1}} = \\sum_k ${cfg.pair==='ax'?`A_{${r+1}k}X_{k${c+1}}`:`A_{k${r+1}}A_{k${c+1}}`}`,s:`第 ${r+1} 行第 ${c+1} 列：${m[0]} 的第 ${r+1} 行，和 ${m[1]} 的第 ${c+1} 列对应相乘`,l:mul(P,W)[r][c],r:P[r].reduce((s,v,k)=>s+v*W[k][c],0)},
+  {t:`((${n.join('\\,')})^{\\mathsf T})_{${c+1}${r+1}} = (${n.join('\\,')})_{${r+1}${c+1}}`,s:`翻个面，它挪到第 ${c+1} 行第 ${r+1} 列，数没变`,l:tr(mul(P,W))[c][r],r:mul(P,W)[r][c]},
+  {t:cfg.pair==='ax'?`(X^{\\mathsf T}A^{\\mathsf T})_{${c+1}${r+1}} = \\sum_k X_{k${c+1}}A_{${r+1}k}`:`\\sum_k A_{k${c+1}}A_{k${r+1}}`,s:'原来那一列躺成了行，原来那一行立成了列，乘的还是这几对数，只是换了先后',l:mul(tr(W),tr(P))[c][r],r:mul(P,W)[r][c]}]}},
+ coin:[['layer1-line.html#s3','第1层第 3 步：342 行的 Φ 横过来乘它自己，压成 2 行 2 列，就是对称的']],
+ fw:'第4层，两支箭头对应相乘再加，叫点积，就写成 aᵀb。第8层专门讲对称的墙。'}
+];
+const EXPS={
+tiny:{t:'打头的数太小',no:1,step:2,on:['board','two'],cfg:{m:17,swap:false},lv:[0,0],code:()=>['tiny'],own:'tiny',inset:'tiny',az:0,
+ cam:()=>PG.fit(S_(),[B.board,B.two],dir(TALL?0:-8,30),{t:TALL?.27:.12}),play:()=>tiny(),
+ d:()=>`两个方程：10${up(-cfg.m)} 份一号加 1 份二号等于 1，1 份一号加 1 份二号等于 2。答案差不多是 1、1。照规矩消，第 2 行要减掉 10${up(cfg.m)} 份第 1 行。电脑一个数只记得住十六位左右，减得越多，第 2 行原来的 1 和 2 就丢得越多。${cfg.m>16?'减 10'+up(cfg.m)+' 份，丢得一点不剩，两条线叠成一条，一号算成了 0。':cfg.m>15?'减 10'+up(cfg.m)+' 份，只剩一点渣，一号算成了 '+N(tn()[0][0])+'。':'现在差得还不大，把滑块拉到 17 看看。'}先把两行对调，拿 1 来打头，只减 10${up(-cfg.m)} 份，什么也没丢。`,
+ f:()=>{const [a,b]=tn(),w=cfg.swap?b:a;return [`10^{-${cfg.m}}\\,x_1 + x_2 = 1`,'x_1 + x_2 = 2',{say:`${cfg.swap?'先对调':'照规矩消'}，算出来一号 <b>${N(w[0],4)}</b>，二号 <b>${N(w[1],4)}</b>`}]},
+ fw:'所以工具箱里的 solve，每一步都先挑最大的那个数来打头。numpy 也是这么做的。'},
+count:{t:'消元省了多少',no:2,step:3,on:['big'],cfg:{n:20},lv:[0,0],code:()=>['count'],own:'count',inset:'count',az:0,
+ cam:()=>{const w=$('#stage').clientWidth>=640;if(w)PG.sky=0;return PG.fit(S_(),[B.big],dir(-10,10),w?{l:.37,t:.05}:{t:.31})},play:()=>crunch(),
+ d:()=>`${cfg.n} 个未知数，一面 ${cfg.n} 行 ${cfg.n+1} 列的墙。一刀一刀消成台阶，再往回代，一共乘除 ${PG.th(work(cfg.n))} 次。还有一种老办法，把行列式一项一项展开（行列式第6层讲），要 ${big(cramer(cfg.n))} 次，一秒十亿次，${cfg.n>15?'也要算'+span(cfg.n):'要'+span(cfg.n).replace('不到','不到')}。未知数翻一番，消元的活儿变成 ${N(work(2*cfg.n)/work(cfg.n),1)} 倍；一项一项展开，只添一个未知数，就变成 ${Math.round(cramer(cfg.n+1)/cramer(cfg.n))} 倍。`,
+ f:()=>[`\\text{消元} = \\tfrac{n^3 + 3n^2 - n}{3},\\quad n = ${cfg.n}`,{say:`消元 <b>${PG.th(work(cfg.n))}</b> 次，展开 <b>${big(cramer(cfg.n))}</b> 次`}],
+ fw:'第6层的行列式，也是靠消元才算得动的。'},
+sweep:{t:'不消元，一趟一趟凑',no:3,step:3,on:['board'],cfg:{own:'x',k:0},lv:[0,0],code:()=>['sweep'],own:'sweep',inset:'sweep',az:0,
+ cam:()=>PG.fit(S_(),[B.board],dir(-10,44),{l:TALL?.05:.12,t:TALL?.26:.06}),play:()=>stroll(6),
+ d:()=>cfg.own==='x'?'先随便猜一个，再轮着改。第 1 个方程只管一号，改到自己成立；第 2 个方程只管二号，改到自己成立。图上就是横着走到蓝线，再竖着走到粉线，一圈一圈往里转。左上角是 20 个未知数的：4 趟差不到千分之一，7 趟差不到百万分之一。能这么凑，是因为每个方程管的那个数，压得住同一行别的数。':'换个管法：第 1 个方程改去管二号，第 2 个方程管一号。第 1 行里，二号前面只有 1，压不住一号前面的 2。明明一开始离答案只有 0.2，走一趟远一倍，一圈一圈往外甩。',
+ f:()=>{const p=path();return [cfg.own==='x'?'x_1 = \\tfrac{3 + x_2}{2},\\quad x_2 = 3 - x_1':'x_1 = 3 - x_2,\\quad x_2 = 2x_1 - 3',{say:`第 ${cfg.k} 趟，猜到 <b>${vec(p[cfg.k],3)}</b>`}]},
+ fw:'未知数上百万、墙里大多是 0 的时候，多半走这条路。第18层跟几堵墙谈价钱，也是一次只改一个数。'}
+};
+const span=n=>{const y=years(n),s=y*365.2425*86400;return s<1e-3?'不到千分之一秒':s<60?` ${s<1?s.toFixed(3):Math.round(s)} 秒`:s<3600?` ${Math.round(s/60)} 分钟`:s<86400?` ${Math.round(s/3600)} 小时`:y<1?` ${Math.round(s/86400)} 天`:y<100?` ${y.toFixed(0)} 年`:` ${PG.th(y)} 年`};
+const tn=(m=cfg.m)=>{const e=10**-m;return [two([[e,1,1],[1,1,2]]),two([[1,1,2],[e,1,1]])]};
+const path=()=>{const P=cfg.own==='x'?[[[2,-1],[1,1]],[0,0]]:[[[1,1],[2,-1]],[2,1.2]];let x=P[1];const L=[x];for(let i=0;i<8;i++){x=sweep(P[0],[3,3],x);L.push(x)}return L};
+
+/* ---------- 代码面板 ---------- */
+const py=v=>String(+v.toFixed(6)),dl=v=>Math.abs(v)<5e-10?'0':String(+v.toFixed(4)).replace('-','−'),rl=r=>r.map(dl).join(' ');
+function code(){
+  const L=[],add=(k,c,m,v)=>L.push([c,m,v,k]),st=X.exp||X.cur,P=left(),b=cfg.b,pw=j=>Math.max(...P.map(r=>py(r[j]).length)),W3=(nm,W,cm)=>W.forEach((r,i)=>add(nm==='A'?'A':'X',`${i?'              ':nm+' = np.array(['}[${r.map((v,j)=>py(v).padStart(Math.max(...W.map(q=>py(q[j]).length)))).join(', ')}]${i===W.length-1?'], float)':','}`,cm?cm[i]:''));
+  add('imp','import numpy as np');add('imp','');
+  if(st==='tiny'){
+    const [a,c]=tn();add('tiny',`e = 1e-${cfg.m}`,'# e x + y = 1，x + y = 2');add('tiny','k = 1 / e','# 照规矩消：第 2 行减掉 k 份第 1 行');add('tiny','y = (2 - k * 1) / (1 - k * 1);  x = (1 - y) / e');add('tiny','print(x, y)',`# → ${dl(a[0])}, ${dl(a[1])}`,1);
+    add('tiny','k = e / 1','# 先对调，再消');add('tiny','y = (1 - k * 2) / (1 - k * 1);  x = (2 - y) / 1');add('tiny','print(x, y)',`# → ${dl(c[0])}, ${dl(c[1])}`,1);return L;
+  }
+  if(st==='count'){
+    const n=cfg.n;add('count',`n, k = ${n}, 0`);add('count','for i in range(n): k += (n - i - 1) * (n - i + 1)','# 往下消：下面每一行除 1 次、乘 n - i 次');add('count','for i in range(n): k += n - i','# 往回代');add('count','print(k)',`# → ${work(n)}`,1);
+    add('imp','');add('count','k = 0');add('count','for m in range(2, n + 1): k = m * (k + 1)','# 一个行列式，照一行展开');add('count','k = (n + 1) * k + n','# 一共 n + 1 个，再除 n 次');add('count',`print(${n>7?'float(k)':'k'})`,`# → ${n>7?cramer(n).toExponential(2).replace('e+','e'):cramer(n)}`,1);if(n>17)add('count','print(k / 1e9 / 86400 / 365.2425)',`# 一秒十亿次，要几年 → ${dl(+years(n).toFixed(1))}`,1);return L;
+  }
+  if(st==='sweep'){
+    const p=path()[cfg.k],x=cfg.own==='x';add('sweep',x?'x, y = 0, 0':'x, y = 2, 1.2','# 随便猜一个');add('sweep',`for t in range(${cfg.k}):`,'# 走几趟');add('sweep',`    x = ${x?'(3 + y) / 2':'3 - y'}`,x?'# 2x - y = 3 只改 x':'# x + y = 3 只改 x');add('sweep',`    y = ${x?'3 - x':'2 * x - 3'}`,x?'# x + y = 3 只改 y':'# 2x - y = 3 只改 y');add('sweep','print(x, y)',`# → ${dl(p[0])}, ${dl(p[1])}`,1);return L;
+  }
+  W3('A',P,DIR.map((d,i)=>`# 第${i+1}行，${d}`));
+  if(st===1||st===7){
+    const Bx=mul(GOOD,X3),[r,c]=cfg.cell;L.splice(2);W3('A',GOOD,DIR.map((d,i)=>`# 第${i+1}行，${d}`));W3('X',X3,NTH.map(t=>`# ${t}几份，三颗星各一列`));
+    if(st===1){add('mul','B = A @ X');add('mul',`print(B[:, ${c}], A @ X[:, ${c}])`,`# 第 ${c+1} 列，就是照这份配方飞一趟 → ${rl(tr(Bx)[c])}，${rl(tr(Bx)[c])}`,1);add('mul',`print(B[${r}, ${c}], A[${r}] @ X[:, ${c}])`,`# 横的一行乘竖的一列 → ${dl(Bx[r][c])}, ${dl(Bx[r][c])}`,1);add('mul','print((X @ A)[0], (A @ X)[0])',`# 换个先后，第 1 行就不一样 → ${rl(mul(X3,GOOD)[0])}，${rl(Bx[0])}`,1)}
+    else{const Z=tr(Bx),Y=mul(tr(GOOD),GOOD);add('tr','L, R = (A @ X).T, X.T @ A.T');add('tr','print(L[0], R[0])',`# 第 1 行 → ${rl(Z[0])}，${rl(Z[0])}`,1);add('tr','print(abs(L - R).max())','# 处处一样 → 0',1);add('tr','S = A.T @ A');add('tr','print(S[0], S[1], S[2])',`# 翻过来还是自己 → ${Y.map(rl).join('，')}`,1)}
+    return L;
+  }
+  const raw1=beside(P,b.map(v=>[v]));
+  if(st===6){
+    add('sv','');[['def solve(A, b):',''],['    A, x = np.array(A, float), np.array(b, float)',''],['    n = len(A)',''],['    for i in range(n):','# 往下消'],['        p = i + abs(A[i:, i]).argmax()','# 挑最大的来打头'],['        A[[i, p]], x[[i, p]] = A[[p, i]], x[[p, i]]',''],['        for j in range(i + 1, n):',''],['            k = A[j, i] / A[i, i]',''],['            A[j] -= k * A[i];  x[j] -= k * x[i]',''],['    for i in reversed(range(n)):','# 往回代'],['        x[i] = (x[i] - A[i, i+1:] @ x[i+1:]) / A[i, i]',''],['    return x','']].forEach(([c,m])=>add('solve',c,m));add('sv','');
+    if(cfg.third==='good'){const V=inv(GOOD),s=cfg.any?cfg.at:[3,4,3];add('inv','V = solve(A, np.eye(3))','# 一次问三颗星，出来就是逆矩阵');add('inv','print(4 * V[0], 4 * V[1], 4 * V[2])',`# → ${V.map(r=>rl(r.map(v=>4*v))).join('，')}`,1);add('inv',`print(V @ [${s.map(py).join(', ')}])`,`# 星星在 ${vec(s)} → ${VV.combine(V,s).map(dl).join(', ')}`,1)}
+    else add('inv','# solve(A, np.eye(3)) 会除以 0：这面墙倒不回去');
+    return L;
+  }
+  add('b',`b = np.array([${b.map(py).join(', ')}], float)`,'# 星星');
+  if(st===4||st===5||cfg.third==='dep'){
+    const r=VV.rref(raw1),k=VV.sols(P,b).k;add('sv','');[['def rref(A, tol=1e-9):','# 推到底：看得出有几个解'],['    A, r, piv = np.array(A, float), 0, []',''],['    for c in range(A.shape[1]):',''],['        if r == len(A): break',''],['        p = r + abs(A[r:, c]).argmax()',''],['        if abs(A[p, c]) < tol: continue','# 这一列没有打头的数'],['        A[[r, p]] = A[[p, r]];  A[r] /= A[r, c]',''],['        for j in range(len(A)):',''],['            if j != r: A[j] -= A[j, c] * A[r]',''],['        piv.append(c);  r += 1',''],['    return A, piv','']].forEach(([c,m])=>add('rref',c,m));add('sv','');
+    add('none','R, piv = rref(np.column_stack([A, b]))');add('none','print(piv)',`# 哪几列有打头的数，从 0 数起 → ${r.piv.join(', ')}：${k==='none'?'最右一列也有，没有解':k==='many'?'三号那一列没有，随便拧':'正好一个解'}`,1);
+    if(k==='many'){add('many','print(R[0], R[1])',`# → ${rl(r.R[0])}，${rl(r.R[1])}`,1);if(P===DEP&&st===5&&b[2]===1){add('many','x0, z = np.array([2, 1, 0]), np.array([-1, -1, 1])','# 一个解，一份等于没开');add('many','print(A @ x0, A @ z, A @ (x0 + 100 * z))','# → 3 3 1，0 0 0，3 3 1',1)}}
+    return L;
+  }
+  add('b','M, n = np.column_stack([A, b]), len(A)','# 星星贴在墙的最右边');add('sv','');
+  const W=[raw1];const fs=[];{let Z=raw1;for(let i=0;i<3;i++)for(let j=i+1;j<3;j++){const k=Z[j][i]/Z[i][i];fs.push(`${j+1} ${i+1} ${dl(k)}`);Z=VV.cut(Z,{k:'sub',t:j,s:i,f:k})}W[0]=Z}
+  add('cut','for i in range(n):','# 往下消');add('cut','    for j in range(i + 1, n):');add('cut','        k = M[j, i] / M[i, i]','# 减几份，正好消成 0');add('cut','        M[j] -= k * M[i]');add('cut','        print(j + 1, i + 1, k)',`# 第几行减第几行，几份 → ${fs.join('，')}`,1);
+  add('cut','print(M[0], M[1], M[2])',`# 台阶 → ${W[0].map(rl).join('，')}`,1);add('sv','');
+  add('back','x = np.zeros(n)');add('back','for i in reversed(range(n)):','# 往回代');add('back','    x[i] = (M[i, n] - M[i, i+1:n] @ x[i+1:]) / M[i, i]');add('back','print(x)',`# → ${VV.sols(P,b).x.map(dl).join(', ')}`,1);
+  return L;
+}
+const two_=()=>({n:1,used:X.is(1)||X.is(0)?[0]:[]});
+
+/* ---------- 讲解面板里的按钮 ---------- */
+const bt=(k,t,p)=>`<button type="button"${p?' class="pri"':''} data-do="${k}">${t}</button>`,sg=(l,a,q,c)=>`<div class="seg" role="group" aria-label="${l}"><span>${l}</span>${a.map(([v,t])=>`<button type="button" data-${q}="${v}" class="${v===c?'on':''}">${t}</button>`).join('')}</div>`,rg=(i,l,a,b,s)=>`<label class="row" for="${i}"><span>${l}</span><input type="range" id="${i}" min="${a}" max="${b}" step="${s}"><output id="${i}v"></output></label>`;
+const lk=()=>bt('look',E.look?'转回来':'顺着一号看过去');
+const own={
+  mul:()=>sg('怎么乘',[['ax','A 乘 X'],['xa','X 乘 A']],'pair',cfg.pair)+(cfg.pair==='ax'?sg('问几颗星',[['1','1'],['2','2'],['3','3']],'stars',String(cfg.stars))+`<div class="btns">${bt('fly','再飞一遍',1)}</div>`:''),
+  down:()=>`<div class="btns">${bt('redo','从头消一遍',1)}${lk()}</div>`,
+  back:()=>`<div class="btns">${bt('redo','再代一遍',1)}${lk()}</div>`,
+  none:()=>`<div class="btns">${bt('redo','再消一遍',1)}${lk()}</div>`,
+  many:()=>rg('oT','三号几份',-1,2,.05)+`<div class="btns">${bt('redo','再消一遍')}</div>`,
+  inv:()=>sg('星星',[['u','走一格的三颗'],['a','随便放一颗']],'any',cfg.any?'a':'u')+(cfg.any?DIR.map((d,i)=>rg('oB'+i,d,i===2?0:-1,i===1?4:3,.5)).join(''):`<div class="btns">${bt('redo','再消一遍',1)}${bt('units','飞这三趟')}</div>`),
+  flip:()=>sg('乘的是',[['ax','A 乘 X'],['ata','Aᵀ 乘 A']],'pair',cfg.pair)+`<div class="btns">${bt('flip',cfg.flip?'翻回来':'翻个面',1)}</div>`,
+  tiny:()=>sg('怎么消',[['0','照规矩'],['1','先对调']],'swap',cfg.swap?'1':'0')+rg('oM','10 的负几次方',1,20,1),
+  count:()=>rg('oC','几个未知数',2,20,1)+`<div class="btns">${bt('crunch','再消一遍',1)}</div>`,
+  sweep:()=>sg('一号归',[['x','第 1 行管'],['y','第 2 行管']],'own',cfg.own)+`<div class="btns">${bt('step','再走一趟',1)}${bt('zero','重新来')}</div>`
+};
+
+/* ---------- 读数和控件 ---------- */
+const cutting=()=>!X.exp&&![1,7].includes(X.cur);
+function status(){
+  if(X.is(1)||X.is(7))return X.is(1)&&cfg.pair==='xa'?`<b>${cellSay()}。</b>A X 的这一格是 ${N(mul(GOOD,X3)[cfg.cell[0]][cfg.cell[1]])}。X 的列是三颗星，A 的行是三个方向，个数凑巧对得上，意思对不上。`:`${cellSay()}。点右下角那面墙里的数，换一格看。`;
+  if(X.is('tiny')){const [a]=tn();return cfg.swap?'<b>对了。</b>大的来打头，减的份数小，谁也不会被盖掉。':Math.abs(a[0]-1/(1-10**-cfg.m))<1e-6?`<b>还看不出毛病。</b>其实已经差了 ${big(Math.abs(a[0]-1/(1-10**-cfg.m)))}。`:`<b>错了。</b>第 2 行减完，两条线叠在了一起，一号是多少，墙上已经看不出来。`}
+  if(X.is('count'))return `左上角往上一格，就是多十万倍。白线是消元，橙线是展开。`;
+  if(X.is('sweep')){const p=path()[cfg.k],d=Math.hypot(p[0]-2,p[1]-1);return cfg.own==='x'?`<b>还差 ${N(d,4)}。</b>每走一趟，差的就少一半。`:`<b>差出去 ${N(d,2)}。</b>每走一趟，差的多一倍。`}
+  const a=read(show());if(op&&op.k==='sub'&&!E.film?.on&&Math.abs(op.f)>1e-9){const j=lead(op.s);return Math.abs(show()[op.t][j])<1e-9?`<b>正好。</b>${say(op)}，${NTH[j]}这一格成了 0，平面转到和${NTH[j]}那根轴平行。`:`${say(op)}。平面绕着这两张的交线转，答案没动。`}
+  if(a.k==='')return a.P.length?`消出了 ${a.P.length} 级台阶。下一刀：${say(rest(3)[0])}。`:`还没有台阶。下一刀：${say(rest(3)[0])}。`;
+  if(cfg.rhs===3)return a.k==='none'?'<b>倒不回去。</b>左边冒出一行全是 0，凑不成斜着一排 1。':rest(3).length?`台阶成了。下一刀：${say(rest(3)[0])}。`:'<b>左边斜着一排 1，右边就是逆矩阵。</b>';
+  if(a.k==='none')return `<b>没有解。</b>左边全是 0，右边还剩 ${Q(show()[a.P.length][3])}。`;
+  if(a.k==='many')return `<b>数不完。</b>台阶只有 ${a.P.length} 级，${rest(3).length?'还能接着摆正。':'三号开几份都行，一号、二号跟着它走。'}`;
+  return rest(3).length?`<b>台阶成了，答案已经定了。</b>下一刀：${say(rest(3)[0])}。`:`<b>消完了。</b>一号 ${Q(M[0][3])} 份，二号 ${Q(M[1][3])} 份，三号 ${Q(M[2][3])} 份。`;
+}
+function ui(){
+  const kk=cutting()?'cut':X.exp||'fk';$$('[data-key]').forEach(e=>{e.hidden=!e.dataset.key.split(' ').includes(kk)});
+  const s=X.sc(),c=cutting(),put=(k,t,v)=>{$('#u'+k).textContent=t;$('#r'+k).textContent=v};
+  if(c){const W=show(),a=read(W),inv_=cfg.rhs===3;put('A',inv_?'逆矩阵':'解',a.k==='one'?inv_?rest(3).length?'快了':'右边三列':fv(a.x):a.k==='many'?'一条线':a.k==='none'?'没有':'还没出来');put('B','打头的数',a.P.length?a.P.map(([r,j])=>Q(W[r][j])).join(', '):'—');put('C','动了几刀',String(H.length+(op&&u>0&&Math.abs(op.f)>1e-9||op&&op.k==='swap'?1:0)));put('D',inv_?cfg.any?'各开几份':'这一格各开几份':'有几个解',inv_?a.k==='one'&&!rest(3).length&&(cfg.any||cfg.col>=0)?fv(R):'—':HOW[a.k])}
+  else if(X.is(1)||X.is(7)){const [P,W]=pairs();put('A','凑出来的数',N(mul(P,W)[cfg.cell[0]][cfg.cell[1]]));put('B','看哪一格',`第 ${cfg.cell[0]+1} 行第 ${cfg.cell[1]+1} 列`);put('C','左边几列',String(P[0].length));put('D','上面几行',String(W.length))}
+  else if(X.is('tiny')){const [a,b]=tn(),w=cfg.swap?b:a,x=1/(1-10**-cfg.m);put('A','算出来',vec(w,4));put('B','正确的',vec([x,1-(x-1)],4));put('C','差多少',big(Math.abs(w[0]-x)<1e-15?0:Math.abs(w[0]-x)));put('D','减了几份',big(cfg.swap?10**-cfg.m:10**cfg.m))}
+  else if(X.is('count')){put('A','消元，乘除几次',PG.th(work(cfg.n)));put('B','一项一项展开',big(cramer(cfg.n)));put('C','未知数',String(cfg.n));put('D','一秒十亿次',span(cfg.n).trim())}
+  else{const p=path()[cfg.k];put('A','猜到',vec(p,3));put('B','正确的','(2, 1)');put('C','还差',N(Math.hypot(p[0]-2,p[1]-1),4));put('D','走了几趟',String(cfg.k))}
+  $$('[data-t]').forEach(b=>{b.disabled=!c;b.classList.toggle('on',c&&+b.dataset.t===cfg.t)});$$('[data-s]').forEach(b=>{b.disabled=!c||+b.dataset.s===cfg.t;b.classList.toggle('on',c&&+b.dataset.s===cfg.s&&cfg.s!==cfg.t)});
+  const f=$('#sF'),v=op&&op.k==='sub'&&op.t===cfg.t&&op.s===cfg.s?op.f*u:0;f.disabled=!c||cfg.t===cfg.s;if(document.activeElement!==f||E.film&&E.film.on)f.value=v;$('#vF').textContent=c?Q(v):'—';
+  $$('[data-third]').forEach(b=>{b.disabled=!c;b.classList.toggle('on',c&&b.dataset.third===cfg.third)});$$('[data-star]').forEach(b=>{b.disabled=!c||cfg.rhs===3;b.classList.toggle('on',c&&cfg.rhs===1&&VV.norm(VV.add(cfg.b,STARS[b.dataset.star],-1))<1e-9)});
+  $('#bNext').disabled=!c||!rest(3).length&&!op;$('#bSwap').disabled=!c||cfg.t===cfg.s;$('#bUndo').disabled=!c||!H.length&&!(op&&Math.abs(op.f*u)>1e-9);
+  $('#status').innerHTML=status();VV.proof($('#proof'),s.proof?s.proof():null);VV.coin($('#coin'),s.coin);
+  sync();queueMicrotask(sync);
+}
+function sync(){
+  const set=(i,v,t)=>{const e=$('#'+i);if(!e)return;if(document.activeElement!==e||E.film&&E.film.on)e.value=v;$('#'+i+'v').textContent=t===undefined?N(v):t};
+  set('oT',R[2],N(R[2],2));[0,1,2].forEach(i=>set('oB'+i,cfg.at[i]));set('oM',cfg.m);set('oC',cfg.n);
+}
+function inset(k,sv,tx){
+  if(k==='count'){
+    const p=[...Array(19)].map((_,i)=>i+2),l=f=>p.map(n=>[n,Math.log10(f(n))]);PG.chart(sv,{h:TALL?104:128,x:[2,20],y:[0,21],l:38,t:12,grid:1,xt:[2,8,14,20],yt:[[0,'1'],[5,'10⁵'],[10,'10¹⁰'],[15,'10¹⁵'],[20,'10²⁰']],lines:[{p:l(cramer),c:'#F97316',w:2.2},{p:l(work),c:'#F0F9FF',w:2.2}],vs:[{x:cfg.n,c:'#00F2A9',dash:'3 3'}],dots:[{x:cfg.n,y:Math.log10(cramer(cfg.n)),c:'#F97316'},{x:cfg.n,y:Math.log10(work(cfg.n)),c:'#F0F9FF'}]});
+    tx.innerHTML=TALL?'几个未知数，乘除几次':'横着：几个未知数。竖着：乘除几次';
+  }else if(k==='tiny'){
+    const p=[...Array(20)].map((_,i)=>i+1),e=j=>p.map(m=>[m,Math.max(-17,Math.log10(Math.abs(tn(m)[j][0]-1/(1-10**-m))+1e-17))]);PG.chart(sv,{h:TALL?96:120,x:[1,20],y:[-17,1],l:38,t:12,grid:1,xt:[[1,'10⁻¹'],[8,'10⁻⁸'],[16,'10⁻¹⁶']],yt:[[-15,'10⁻¹⁵'],[-10,'10⁻¹⁰'],[-5,'10⁻⁵'],[0,'1']],lines:[{p:e(0),c:'#FB7185',w:2.2},{p:e(1),c:'#00F2A9',w:2.2}],vs:[{x:cfg.m,c:'#E2E8F0',dash:'3 3'}]});
+    tx.innerHTML='一号差多少：<b style="color:#FB7185">照规矩</b>，<b style="color:#00F2A9">先对调</b>';
+  }else if(k==='sweep'){
+    PG.chart(sv,{h:TALL?96:120,x:[0,12],y:[-12,2],l:38,t:12,grid:1,xt:[0,4,7,[12,'12 趟']],yt:[[0,'1'],[-3,'10⁻³'],[-6,'10⁻⁶'],[-9,'10⁻⁹'],[-12,'10⁻¹²']],lines:[{p:ERR.map((v,i)=>[i,Math.log10(v)]),c:'#F0F9FF',w:2.2}],dots:ERR.map((v,i)=>({x:i,y:Math.log10(v),c:i===4||i===7?'#00F2A9':'#F0F9FF',r:i===4||i===7?3.6:2.2}))});
+    tx.innerHTML=TALL?'20 个未知数，还差多少':'20 个未知数，走几趟，还差多少';
+  }
+}
+
+/* ---------- 3D ---------- */
+const FC=TALL?.86:.84,FG=.62;                                           // 三面墙摆成一个拐角：一格多大，墙和墙隔几格
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:-7,maxParticles:300,particleSize:.05});MV.view(S,'raised',{fov:30});S.grid.visible=false;E.film=VV.film(S);
+  // 石台上的配方图，和贴着星星的墙
+  E.cube=VV.cube(S,{group:'cube',n:4,u:TALL?1:1.08,mid:TALL?[0,3.3,0]:[-3.5,2.35,0],yaw:rad(YAW),side:.25,crate:{names:['一号几份','二号几份','三号<br>几份'],edge:[[null,3,-1],[3,null,-1],[3,-1,null]],off:[[0,.3,0],[.3,0,0],[0,-.3,0]],far:2.8,at:[null,null,[1,2.7]]}});
+  E.gap=PG.bars(S,{group:'cube',n:1,size:.07,color:0xFB7185});E.gl=S.label('',[0,-99,0],{group:'cube',cls:'bad'});E.cube.turn.adopt('cube');
+  const hd=[...NTH.map((t,j)=>`<b style="color:${hex(COL[j])}">${t}</b>`)];
+  E.wall=VV.wall(S,{group:'wall',x:TALL?.1:3.35,y:TALL?-2.5:2.6,cell:TALL?1.02:1.14,rows:3,n:3,rhs:1,heads:[...hd,`<b style="color:${hex(GOLD)}">星星</b>`]});
+  E.wide=VV.wall(S,{group:'wide',x:TALL?.1:1.7,y:TALL?-1.9:4.1,cell:TALL?.78:1,rows:3,n:3,rhs:3,scale:3,cls:'mid n6',gap:.4,left:1.4,right:.95,heads:[...hd,...DIR.map((t,i)=>`<b style="color:${hex(ROW[i])}">${TALL?t[1]:t}</b>`)]});
+  // 天上：平常大小的，和走一格用的放大了的
+  const ship=E.ship=VV.ship(S,{group:'ship',size:.9});E.sky=VV.sky(S,{group:'sky',u:TALL?.62:.92,lo:[-1,-1,0],hi:[3,4,3],mid:TALL?[0,3.2,-1]:[-3.95,-.7,-.6],ship,minPPU:TALL?90:26});E.near=VV.sky(S,{group:'near',u:TALL?1.6:2.15,lo:[-1,-1,0],hi:[1,1,1],more:1,mid:TALL?[0,2.4,0]:[-2.2,.1,-.2],yaw:rad(28),ship,bare:1});
+  E.st=[0,1,2].map(()=>VV.star(S,{group:'star',size:.8}));E.sl=[0,1,2].map(()=>S.label('',[0,-99,0],{group:'star',cls:'st'}));
+  corner(S);board(S);
+  E.big=VV.grid(S,{group:'big',n:420,cell:.3,scale:3.2,depth:[.05,.5],text:false,hot:40,cascade:.0015});E.bb=PG.bars(S,{group:'big',n:44,size:.03});
+  const bx=(q,x0,x1,y0,y1)=>PG.b3(x0,x1,y0,y1,0,.7);E.cube.box.x0-=TALL?.42:.35;E.cube.crate.tags[0].forEach(l=>{l.when=()=>!E.look});Object.assign(B,{cube:E.cube.box,wall:E.wall.box,wide:E.wide.box,sky:E.sky.F.box([-1.2,-1,0],[3.6,4.4,3+1.75/E.sky.F.u]),near:E.near.F.box([-.9,-.9,-.35],[1.45,1.4,1.45]),big:bx(0,-3.35,3.6,-.5,5.7)});
+  S.box('all',{x:0,y:TALL?1:1.8,w:TALL?12:18,h:TALL?16:9});NV.stars(S,{count:2400,opacity:.9});
+  S.onFrame(frame);S.hover(hover);E.drag=drag(S);return S;
+}
+// 三面墙摆成拐角：左边一面、上面一面，乘出来的在右下。原点放在右下那面墙左上角的那一格
+function corner(S){
+  const c=FC,x0=TALL?.72:3.4,y0=TALL?-2.35:-1.95;E.fk={x0,y0,c};E.fg=VV.grid(S,{group:'fk',n:27,cell:c,scale:5,hot:1,cls:'mid'});E.fb=PG.bars(S,{group:'fk',n:4,size:.045});
+  const lb=(t,k)=>S.label(t,[0,-99,0],{group:'fk',cls:k||''});E.fr=[0,1,2].map(()=>lb(''));E.fl1=[0,1,2].map(()=>lb(''));E.ft=[0,1,2].map(()=>lb(''));E.fc=[0,1,2].map(()=>lb(''));E.fn=[0,1,2].map(()=>lb('','big'));
+  const e=(3+FG)*c;B.fk=PG.b3(x0-e-c*.75,x0+2*c+c*1.2,y0-2*c-c*1.15,y0+e+c*.75,0,.6);
+}
+function board(S){
+  const Tb=E.T=PG.table(S,{group:'board',x:TALL?0:-3.4,y:0,z:0,w:5.8,d:5.8,ax:{name:'一号几份',unit:'份',lo:-1,hi:4,step:1},az:{name:'二号几份',unit:'份',lo:-1,hi:4,step:1,pad:TALL?0:.05}});B.board=Tb.box;
+  E.ln=PG.bars(S,{group:'board',n:2,size:.08});E.ll=[0,1].map(()=>S.label('',[0,-99,0],{group:'board',cls:'eq'}));E.pt=PG.bars(S,{group:'board',n:20,size:.05});
+  const ball=(c,r)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,22,16),new THREE.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:.5}));S.add('board',m);return m};E.d0=ball(0x00F2A9,.16);E.d1=ball(0xFB7185,.17);E.dl=[S.label('',[0,-99,0],{group:'board',cls:'pt'}),S.label('',[0,-99,0],{group:'board',cls:'bad'})];
+  E.two=VV.wall(S,{group:'two',x:TALL?-.2:3.2,y:TALL?-3.4:2.75,z:TALL?2:0,cell:TALL?1.05:1.35,rows:2,n:2,rhs:1,text:big,scale:5,cap:3,eps:0,cls:'mid n6',left:1.35,right:.95,heads:[hex(COL[0]),hex(COL[1]),hex(GOLD)].map((c,i)=>`<b style="color:${c}">${['一号','二号','右边'][i]}</b>`)});B.two=E.two.box;
+}
+function frame(t){
+  if(!X.S)return;if(E.film.on){E.dirty=true;if(t-(E.lu||0)>.08){E.lu=t;ui();X.formulas()}}
+  if(E.dirty){E.dirty=false;paint()}
+}
+function paint(){
+  const vis=g=>X.S.group(g).vis,W=show();
+  if(vis('cube'))paintCube(W);if(vis('wall'))E.wall.paint(W,{op,u,id,bad:op?-1:W.findIndex(r=>VV.norm(r.slice(0,3))<1e-9&&Math.abs(r[3])>1e-9)});if(vis('wide'))E.wide.paint(W,{op,u,id,dim:(r,j)=>cfg.col>=0&&j>2&&j-3!==cfg.col&&!op?.45:1});
+  if(vis('fk'))paintCorner();if(vis('sky')||vis('near'))paintSky();if(vis('board'))paintBoard();if(vis('big'))paintBig();
+}
+// 平面的名字：只剩一个旋钮的，直接写它开几份；叠在一起的，写在一起
+const label=(r,i)=>{const j=[0,1,2].filter(k=>Math.abs(r[k])>1e-9);return j.length===1?`${NTH[j[0]]}开 ${Q(r[3]/r[j[0]])} 份`:`第${i+1}行`};
+function paintCube(W){
+  const C=E.cube,on=op&&op.k==='sub'&&Math.abs(op.f)>1e-9,rows=W.map((r,i)=>({n:r.slice(0,3),d:r[3],col:ROW[id[i]],name:E.look&&Math.abs(r[0])>.3*VV.norm(r.slice(0,3))?'':label(r,i),k:E.look&&Math.abs(r[0])>.3*VV.norm(r.slice(0,3))?.18:op&&i!==op.t&&i!==op.s?.65:1.05}));C.el=E.look?5:27;
+  const s=VV.sols(left(),cfg.b),par=(p,q)=>VV.norm(VV.cross(p,q))<1e-9,same=(a,b)=>par(W[a].slice(0,3),W[b].slice(0,3)),P=[[0,1],[0,2],[1,2]],z=W.findIndex(r=>VV.norm(r.slice(0,3))<1e-9&&Math.abs(r[3])>1e-9);
+  const old=z<0?null:[...H].reverse().map(h=>h.M[z]).find(r=>r&&VV.norm(r.slice(0,3))>1e-9);if(old)rows.push({n:old.slice(0,3),d:old[3],col:ROW[id[z]],name:`第${z+1}行刚才在这儿`,k:.3});
+  C.set(rows,{seams:P.filter(([a,b])=>!same(a,b)).map(([a,b])=>on&&(a===op.t&&b===op.s||a===op.s&&b===op.t)?[a,b,0x00F2A9,.085]:s.k==='many'?[a,b,0x00F2A9,.07]:[a,b,0xF0F9FF,.036])});
+  // 平行的两张隔多远：从一张上垂直走到另一张
+  let g=null;for(let i=0;i<rows.length&&!g;i++)for(let j=i+1;j<rows.length&&!g;j++){const p=rows[i],q=rows[j];if(VV.norm(p.n)<1e-9||VV.norm(q.n)<1e-9||!par(p.n,q.n))continue;const k=VV.dot(p.n,q.n)/VV.dot(p.n,p.n),d=(q.d/k-p.d)/VV.norm(p.n);if(Math.abs(d)>1e-6)g=[p,d]}
+  const far=V3(0,-99,0);if(g&&Math.abs(g[1])<3){const [p,d]=g,m=VV.norm(p.n),o=[3,.1,1.4],a=VV.add(o,p.n,(p.d-VV.dot(o,p.n))/(m*m)),b=VV.add(a,p.n,d/m),A_=C.C.at(a),B_=C.C.at(b);E.gap.set(0,A_,B_);E.gap.end(1);C.turn.put(E.gl,C.C.at(VV.lerp(a,b,.5)).add(V3(.6,.22,.1)));E.gl.el.textContent=`隔着 ${N(Math.abs(d))}`}else{E.gap.end(0);C.turn.put(E.gl,far)}
+  C.dot(s.k==='none'?null:s.k==='many'?R:s.x);
+}
+function paintSky(){
+  const near=X.is(6)&&!cfg.any,K=near?E.near:E.sky,ok=[],P=X.is(6)?(cfg.any?[cfg.at]:I3):tr(mul(GOOD,X3)).slice(0,cfg.stars),V=[0,1,2].map(j=>left().map(r=>r[j])),p=K.paint(V,R,{quiet:X.is(6)||!E.film.on&&X.is(1)});
+  E.st.forEach((s,i)=>{const b=P[i];if(!b){s.set(V3(0,-99,0));E.sl[i].p.set(0,-99,0);return}const hit=VV.norm(VV.add(b,p,-1))<.02;s.got=hit?1:0;s.set(K.F.at(b,.07));E.sl[i].p.copy(K.F.at(b,.07)).add(V3(0,hit?1.72:.9,0));const t=near?`<b style="color:${hex(ROW[i])}">${DIR[i]}一格</b>`:hit&&E.film.on?'':X.is(1)?`${'甲乙丙'[i]}星${TALL?'':' '+vec(b)}`:vec(b);if(E.sl[i].h!==t){E.sl[i].h=t;E.sl[i].el.innerHTML=t}});
+}
+/* 拐角：左边一格在 (行, 几)，上面一格在 (几, 列)，右下一格在 (行, 列)；翻个面就是绕着对角线转 180 度 */
+function paintCorner(){
+  const {x0,y0,c}=E.fk,th=Math.PI*(E.fl||0),co=Math.cos(th),si=Math.sin(th),g=3+FG,at=(a,b,z=0)=>{const m=(a-b)/2,n=(a+b)/2;return V3(x0+(m+n*co)*c-z*si*.7,y0+(-m+n*co)*c-z*si*.7,(n*Math.SQRT2*si)*c+z*co)};      // (右几格, 上几格)
+  const [P,W]=pairs(),Z=mul(P,W),n=cfg.pair==='ax'?cfg.stars:3,[r0,c0]=cfg.cell,fl=(E.fl||0)>.5,far=V3(0,-99,0),bus=E.film.on&&X.is(1),dn=X.is(1)&&cfg.pair==='ax'?Math.min(cfg.done,n):n;
+  for(let r=0;r<3;r++)for(let k=0;k<3;k++){
+    E.fg.set(r*3+k,at(k-g,-r),P[r][k],{k:bus?.75:r===r0?1:.42});
+    E.fg.set(9+r*3+k,k<n?at(k,g-r):far,W[r][k],{k:bus?k===cfg.col?1:.4:k===c0?1:.42,t:k<n?undefined:''});
+    E.fg.set(18+r*3+k,k<n?at(k,-r):far,k<dn?Z[r][k]:0,{k:bus?(k===cfg.col?1:k<dn?.7:.4):r===r0&&k===c0?1:.55,hot:!bus&&r===r0&&k===c0?1:0,t:k<dn?undefined:k<n?'?':''});
+  }
+  E.fg.end(27);
+  const nm=(t,q)=>`<b style="color:${hex(q)}">${t}</b>`,put=(l,p,h)=>{l.p.copy(p);if(l.h!==h){l.h=h;l.el.innerHTML=h}},star=['甲星','乙星','丙星'],R_=cfg.pair==='ax'?[DIR,ROW]:[NTH,COL],K1=cfg.pair==='ax'?[NTH,COL]:cfg.pair==='xa'?[star,[GOLD,GOLD,GOLD]]:[DIR,ROW],K2=cfg.pair==='ax'?[NTH,COL]:[DIR,ROW],C_=cfg.pair==='ax'?[star,[GOLD,GOLD,GOLD]]:[NTH,COL];
+  for(let i=0;i<3;i++){put(E.fr[i],at(-g-1.12,-i,.3),nm(R_[0][i],R_[1][i]));put(E.fl1[i],at(i-g,.86,.3),nm(K1[0][i],K1[1][i]));put(E.ft[i],at(-1.12,g-i,.3),nm(K2[0][i],K2[1][i]));put(E.fc[i],i<n?at(i,g+.86,.3):far,nm(C_[0][i],C_[1][i]))}
+  const nn={ax:['A','X','B'],xa:['X','A','X A'],ata:['Aᵀ','A','Aᵀ A']}[cfg.pair],bt_=t=>!fl?t:t==='Aᵀ'?'A':t.includes(' ')?t:t+'ᵀ',nl=cfg.pair==='ata'&&fl?['A','Aᵀ','Aᵀ A']:nn.map(bt_);
+  put(E.fn[0],at(1-g,-2.95,.2),nl[0]);put(E.fn[1],at(n-.1,g-1,.2),nl[1]);put(E.fn[2],at((n-1)/2,-2.95,.2),nl[2]);
+  // 从左边一行、上面一列，连到凑出来的那一格
+  if(!bus){const a=at(-FG-.42,-r0,.12),b=at(c0-.5,-r0,.12),d=at(c0,FG+.42,.12),e=at(c0,-r0+.5,.12);E.fb.set(0,a,b,0x00F2A9);E.fb.set(1,d,e,0x00F2A9);E.fb.end(2)}else E.fb.end(0);
+}
+function paintBoard(){
+  const Tb=E.T,far=V3(0,-99,0),HI=X.is('tiny')?3:4;if(Tb.ax.hi!==HI)Tb.set(Object.assign({},Tb.ax,{hi:HI}),Object.assign({},Tb.az,{hi:HI}));const ln=(i,r,c,sz,t,at)=>{const nn=Math.hypot(r[0],r[1])||1,q=VV.line2([r[0]/nn,r[1]/nn],r[2]/nn,[-1,-1],[HI,HI]);if(!q){E.ln.set(i,far,far);E.ll[i].p.copy(far);return}E.ln.set(i,Tb.at(q[0][0],q[0][1],.06+i*.012),Tb.at(q[1][0],q[1][1],.06+i*.012),c,sz);E.ll[i].el.innerHTML=`<span style="color:${hex(c)}">${t}</span>`;E.ll[i].p.copy(at(q))};
+  const pt=(m,l,x,y,t,w=V3(0,.42,0))=>{const o=x<-1.2||x>HI+.2||y<-1.2||y>HI+.2;m.position.copy(o?far:Tb.at(x,y,.2));l.p.copy(o?far:Tb.at(x,y,.2)).add(w);l.el.textContent=t};
+  if(X.is('tiny')){
+    const e=10**-cfg.m,W=E.W2||[[e,1,1],[1,1,2]],[a,b]=tn(),w=cfg.swap?b:a,ok=Math.abs(w[0]-1)<.12;
+    W.forEach((r,i)=>ln(i,r,ROW[E.id2?E.id2[i]:i],.075-i*.028,`第${i+1}行`,q=>{const hi=q[0][0]>q[1][0]?q[0]:q[1],lo=q[0][0]>q[1][0]?q[1]:q[0],flat=Math.abs(q[0][1]-q[1][1])<1;return flat?Tb.at(i?2.55:-.55,1,.1).add(V3(0,.32,0)):Tb.at(lo[0]+.35,lo[1]-.35,.1).add(V3(.55,.3,0))}));E.ln.end(2);E.pt.end(0);
+    pt(E.d0,E.dl[0],1,1,'正确的 (1, 1)',V3(.5,.46,0));if(!E.film.on&&!ok)pt(E.d1,E.dl[1],w[0],w[1],`算出来 ${vec(w,2)}`,V3(0,-.2,.75));else{E.d1.position.copy(far);E.dl[1].p.copy(far)}
+    if(X.S.group('two').vis)E.two.paint(W,{op:E.op2,u:E.u2||0,id:E.id2||[0,1],plain:false});return;
+  }
+  // 一趟一趟凑：横着走到第 1 行那条线，竖着走到第 2 行那条线
+  const x=cfg.own==='x';ln(0,[2,-1,3],ROW[0],.07,'第1行 2 份一号 − 1 份二号 = 3',()=>Tb.at(3.35,3.9,.1).add(V3(.55,.35,0)));ln(1,[1,1,3],ROW[1],.07,'第2行 一号 + 二号 = 3',()=>Tb.at(-.55,3.72,.1).add(V3(.9,.3,-.2)));E.ln.end(2);
+  const p=path(),G=E.go2===undefined?cfg.k:E.go2,seg_=[];for(let i=0;i<Math.ceil(G);i++){const a=p[i],b=p[i+1];seg_.push([a,[b[0],a[1]]],[[b[0],a[1]],b])}
+  let k=0,cur=p[0].slice();const full=G*2;seg_.forEach(([a,b],i)=>{const z=clamp(full-i,0,1);if(z<=0)return;const e=VV.lerp(a,b,z),q=VV.slab(a,VV.add(e,a,-1),[-1,-1],[4,4]);cur=e;const cl=v=>[clamp(v[0],-1,4),clamp(v[1],-1,4)];if(q&&VV.norm(VV.add(cl(a),cl(e),-1))>1e-6)E.pt.set(k++,Tb.at(...cl(a),.12),Tb.at(...cl(e),.12),i%2?ROW[1]:ROW[0],.055)});E.pt.end(k);
+  const off=cur[0]<-1.2||cur[0]>4.2||cur[1]<-1.2||cur[1]>4.2;pt(E.d0,E.dl[0],2,1,'');E.d0.scale.setScalar(.8);if(off){E.d1.position.copy(far);E.dl[1].p.copy(far)}else{E.d1.position.copy(Tb.at(cur[0],cur[1],.2));E.dl[1].p.copy(Tb.at(cur[0],cur[1],.62));E.dl[1].el.textContent=E.film.on?'':vec(cur,2)}
+}
+/* 二十个未知数的墙 */
+const BIG=[];
+function bigWall(n){                                                   // 每消完一列记一张：先往下消，最后右边那一列换成答案
+  if(BIG[n])return BIG[n];const r=NV.rng(5);let W=[...Array(n)].map((_,i)=>[...Array(n+1)].map((_,j)=>i===j?(r()<.5?-1:1)*(2.6+r()):r()*2-1));const L=[W];
+  for(let i=0;i<n-1;i++){const Z=W.map(q=>q.slice());for(let j=i+1;j<n;j++){const k=Z[j][i]/Z[i][i];for(let c=i;c<=n;c++)Z[j][c]-=k*Z[i][c];Z[j][i]=0}L.push(W=Z)}
+  const x=new Array(n);for(let i=n-1;i>=0;i--){let s=W[i][n];for(let j=i+1;j<n;j++)s-=W[i][j]*x[j];x[i]=s/W[i][i]}
+  return BIG[n]={L,x};
+}
+function paintBig(){
+  const n=cfg.n,{L,x}=bigWall(n),g=E.gb===undefined?n-1+n:E.gb,a=Math.min(n-1,Math.floor(g)),f=clamp(g-a,0,1),A_=L[a],C_=L[Math.min(n-1,a+1)],back=g>n-1?g-(n-1):0,c=6/20*1,w=(n+1)*c,x0=-w/2+c/2-.1,y0=2.6+(n-1)*c/2;
+  const G=E.big;for(let i=0;i<n;i++)for(let j=0;j<=n;j++){const sol=j===n&&n-1-i<back,v=sol?x[i]:A_[i][j]+(C_[i][j]-A_[i][j])*f;G.set(i*(n+1)+j,V3(x0+j*c+(j===n?c*.7:0),y0-i*c,0),v,{hot:i===j&&(i<=g||g>=n-1)||sol?1:0,k:back&&!sol&&n-1-i<back?.45:1,now:1})}G.end(n*(n+1));
+  let k=0;for(let i=0;i<Math.min(n,Math.floor(g)+1);i++){const y=y0-(i+.5)*c,xa=x0+(i-.5)*c,xb=x0+(i+.5)*c;E.bb.set(k++,V3(xa,y,.55),V3(xb,y,.55),0xF0F9FF);if(i<Math.min(n,Math.floor(g)+1)-1)E.bb.set(k++,V3(xb,y,.55),V3(xb,y-c,.55),0xF0F9FF)}E.bb.end(k);
+}
+
+/* ---------- 动起来 ---------- */
+const halt=()=>{X.clear()},again=()=>{E.dirty=true;X.refresh(true)};
+function sparks(o){                                                    // 从减的那一行飞几粒到被减的那一行
+  const w=cfg.rhs===3?E.wide:E.wall;if(!X.S||o.k!=='sub'||!X.S.visible(w===E.wide?'wide':'wall'))return;for(let j=0;j<w.m;j++)if(Math.abs(M[o.s][j])>1e-9)for(let q=0;q<2;q++)X.S.spark(w.P(o.s,j,.5),w.P(o.t,j,.5),{color:new THREE.Color(ROW[id[o.s]]),delay:.1+j*.05+q*.16,dur:.75});
+}
+const seg=(o,w={})=>Object.assign({d:o.k==='div'?.7:o.k==='swap'?.9:1.5,gap:o.k==='div'?.1:.55,on:()=>{commit();op=Object.assign({auto:1},o);u=0;cfg.t=o.t;if(o.k!=='div')cfg.s=o.s;sparks(o);again()},f:v=>{u=v},off:()=>{u=1;commit();again()}},w);
+const cutTo=(l,w={})=>film().run([{d:0,gap:w.wait===undefined?.8:w.wait},...rest(l).map(o=>seg(o,w.d&&o.k==='sub'?{d:w.d,gap:w.gap}:{}))],()=>{again();if(w.then)w.then()});
+function look(on){E.look=on;if(X.S){E.cube.turn.to(rad(AZ+(on?32:0)));X.S.fly(X.sc().cam(),1.5)}again()}      // 顺着一号那根轴看过去：不管一号的平面，都成了一条线
+const turn=k=>({d:2.6,on:()=>{cfg.flip=k;if(X.S){E.fl=k?.03:.97;X.S.fly(X.sc().cam(),1.1)}again()},f:v=>{E.fl=k?v:1-v},off:()=>{E.fl=k;if(X.S)X.S.fly(X.sc().cam(),1);again()},gap:.1});
+const legs=(x,w={})=>{const L=[];let a=[0,0,0];x.forEach((v,j)=>{if(Math.abs(v)<1e-9)return;const p=a.slice(),q=a.slice();q[j]=v;a=q;const g=left().map(r=>r[j]*v);L.push({d:clamp(Math.abs(v)*.62,.45,1.3),gap:.12,on:()=>{const K=X.is(6)&&!cfg.any?E.near:E.sky;if(E.ship)E.ship.fire(j,K.F.dir(...g),1)},f:u_=>{R=VV.lerp(p,q,u_)},off:()=>{R=q;if(E.ship)E.ship.fire(-1)}})});return L};
+function flights(){                                                    // 三颗星一颗一颗飞，停下来就把停的地方写进第三面墙
+  const n=cfg.stars,L=[{d:0,on:()=>{cfg.done=0;cfg.col=0;R=[0,0,0];again()},gap:.6}];
+  for(let c=0;c<n;c++){L.push({d:0,on:()=>{cfg.col=c;R=[0,0,0];again()},gap:.35},...legs(X3.map(r=>r[c])),{d:0,gap:.75,on:()=>{cfg.done=c+1;if(X.S){const p=E.sky.F.at(E.sky.p,.3),{x0,y0,c:q}=E.fk;for(let r=0;r<3;r++)X.S.spark(p,V3(x0+c*q,y0-r*q,.4),{color:new THREE.Color(ROW[r]),delay:r*.08,dur:.7})}again()}})}
+  film().run(L,()=>{cfg.col=-1;cfg.cell=[1,n-1];R=X3.map(r=>r[n-1]);again()});
+}
+function units(){                                                      // 照逆矩阵的三列各飞一趟
+  if(cfg.third!=='good'||cfg.rhs!==3){again();return}const V=inv(GOOD),L=[];
+  for(let c=0;c<3;c++)L.push({d:0,on:()=>{cfg.col=c;R=[0,0,0];again()},gap:.3},...legs(V.map(r=>r[c])),{d:0,gap:.7,on:again});film().run(L,again);
+}
+function tiny(){                                                       // 两行两列：照规矩消，或者先对调
+  const e=10**-cfg.m,A0=[[e,1,1],[1,1,2]],A1=cfg.swap?[A0[1],A0[0]]:A0,k=A1[1][0]/A1[0][0],o={k:'sub',t:1,s:0,f:k},Z=[A1[0],[0,A1[1][1]-k*A1[0][1],A1[1][2]-k*A1[0][2]]],L=[{d:0,gap:.7,on:()=>{E.W2=A0;E.id2=[0,1];E.op2=null;E.u2=0;again()}}];
+  if(cfg.swap)L.push({d:1,gap:.4,on:()=>{E.op2={k:'swap',t:0,s:1,f:0}},f:v=>{E.u2=v},off:()=>{E.op2=null;E.W2=A1;E.id2=[1,0]}});
+  const h=v=>v>=1?k:Math.min(Math.abs(k),Math.tan(v*1.53)*(cfg.swap?Math.abs(k):1.2));      // 份数太大，转的时候放慢了看
+  L.push({d:1.8,gap:.3,on:()=>{E.op2=o},f:v=>{E.u2=1;E.W2=v>=1?Z:[A1[0],A1[1].map((q,j)=>q-h(v)*A1[0][j])]},off:()=>{E.op2=null;E.W2=Z}});film().run(L,again);
+}
+function crunch(){const n=cfg.n;E.gb=0;film().run([{d:0,gap:.6},{d:Math.max(1.2,n*.26),f:v=>{E.gb=v*(n-1)},gap:.3},{d:Math.max(.6,n*.09),f:v=>{E.gb=n-1+v*n}}],()=>{E.gb=undefined;again()})}
+function stroll(k){const a=cfg.k;film().run([{d:0,gap:a?0:.6},...[...Array(k)].map((_,i)=>({d:i<3?1.1:.7,gap:.12,f:v=>{E.go2=a+i+v},off:()=>{cfg.k=a+i+1;E.go2=cfg.k;again()}}))],()=>{E.go2=undefined;again()})}
+
+/* ---------- 拖：把一行拖到另一行身上 ---------- */
+const W_=()=>cfg.rhs===3?E.wide:E.wall;
+function drag(S){
+  return PG.drag(S,{
+    pick:e=>{if(cutting()&&!E.film.on){const w=W_();if(!S.visible(cfg.rhs===3?'wide':'wall'))return null;const h=w.hit(e);return h&&lead(h[0],show())>=0?{k:'row',s:h[0]}:null}
+      if(S.visible('fk')&&(X.is(1)||X.is(7))){const h=S.pick(e,[E.fg.mesh]);if(h&&h.instanceId>=18){const i=h.instanceId-18;return {k:'cell',r:Math.floor(i/3),c:i%3}}}return null},
+    start:h=>{halt();commit();if(h.k==='cell'){if(h.c<cfg.stars||cfg.pair!=='ax'){cfg.cell=[h.r,h.c];cfg.col=-1;cfg.done=3;R=X3.map(r=>r[h.c]);again()}return}h.t=-1;cfg.s=h.s;again()},
+    move:(h,e)=>{if(h.k!=='row')return;const q=W_().hit(e);if(!q||q[0]===h.s||q[0]===h.t)return;h.t=q[0];cfg.t=h.t;cfg.s=h.s;op={k:'sub',t:h.t,s:h.s,f:need(h.t,h.s)};u=0;E.dirty=true;X.refresh()},
+    end:h=>{if(h.k!=='row')return;const o=op;op=null;u=0;if(o&&Math.abs(o.f)>1e-9)film().run([seg(o)],again);else again()}});
+}
+function hover(e){
+  const S=X.S;if(E.drag&&E.drag.on)return null;
+  if(cutting()){const w=W_();if(!S.visible(cfg.rhs===3?'wide':'wall'))return null;const h=w.hit(e);if(!h)return null;const [r,j]=h,W=show(),t=lead(r,W);return {html:`第${r+1}行，${j<3?NTH[j]:cfg.rhs===3?DIR[j-3]+'一格':'星星'} <b>${Q(W[r][j])}</b>${t>=0?'<br>按住，拖到另一行上':''}`}}
+  if(S.visible('fk')){const h=S.pick(e,[E.fg.mesh]);if(h&&h.instanceId>=18){const i=h.instanceId-18,r=Math.floor(i/3),c=i%3,[P,W]=pairs();return {html:`第 ${r+1} 行第 ${c+1} 列<br>${P[r].map((v,k)=>`${neg(v)}×${neg(W[k][c])}`).join(' + ')} = <b>${N(mul(P,W)[r][c])}</b>`}}}
+  return null;
+}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim}){
+  film().stop();Object.assign(cfg,DEF,{cell:[1,0],b:DEF.b.slice(),at:DEF.at.slice()},s.cfg);fresh();const mv=anim&&!NV.RM&&!!X.S;E.look=false;E.gb=E.go2=undefined;E.W2=null;E.op2=null;E.id2=null;E.fl=0;if(E.ship)E.ship.fire(-1);
+  jump(s.lv[0]);if(!mv||!s.play)jump(s.lv[1]);R=X.is(5)&&(!mv||!s.play)?[1,0,1]:X.is(5)||cfg.third==='dep'?X0.slice():X.is(1)?(mv?[0,0,0]:X3.map(r=>r[0])):X.is(6)?(mv?[0,0,0]:inv(GOOD).map(r=>r[0])):[2,1,1];if(X.is(6)&&!mv)cfg.col=0;if(X.is(1)&&mv)cfg.done=0;
+  if(!mv){if(X.is(7)){cfg.flip=1;E.fl=1}if(X.is('sweep')){cfg.k=6}if(X.is('tiny'))tinyNow()}if(X.is('count')&&mv)E.gb=0;
+  E.go=mv&&!!s.play;E.dirty=true;if(E.cube)E.cube.turn.to(rad(AZ),!mv);
+}
+function tinyNow(){const e=10**-cfg.m,A0=[[e,1,1],[1,1,2]],A1=cfg.swap?[A0[1],A0[0]]:A0,k=A1[1][0]/A1[0][0];E.W2=[A1[0],[0,A1[1][1]-k*A1[0][1],A1[1][2]-k*A1[0][2]]];E.id2=cfg.swap?[1,0]:[0,1];E.op2=null}
+const draw=()=>{E.dirty=true;if(X.S)paint()};
+const G=['cube','wall','wide','sky','near','ship','star','fk','board','two','big'];
+const X=PG.lesson({n:1,steps:STEPS,exps:EXPS,groups:G,base:[],delay:g=>({wall:.25,wide:.25,fk:.3,star:.2,two:.3})[g]||0,build,enter,draw,ui,code,two:two_,own,inset,dwell:18,after:s=>{if(E.go){E.go=false;s.play()}},stop:()=>{film().stop();if(E.ship)E.ship.fire(-1)}});
+X.start();
+
+/* ---------- 控件 ---------- */
+const regroup=()=>{if(!X.S)return;const v=X.sc().on,on=typeof v==='function'?v():v;G.forEach(g=>{if(X.S.group(g).vis!==on.includes(g))X.S.show(g,on.includes(g))});X.S.fly(X.sc().cam())};
+$$('[data-t]').forEach(b=>b.addEventListener('click',()=>{halt();commit();cfg.t=+b.dataset.t;if(cfg.s===cfg.t)cfg.s=cfg.t?0:1;again()}));
+$$('[data-s]').forEach(b=>b.addEventListener('click',()=>{halt();commit();cfg.s=+b.dataset.s;again()}));
+$('#sF').addEventListener('input',e=>{halt();let f=+e.target.value;const w=need(cfg.t,cfg.s);if(op&&(op.k!=='sub'||op.t!==cfg.t||op.s!==cfg.s))commit();if(Math.abs(w)>1e-9&&Math.abs(f-w)<.035)f=w;op={k:'sub',t:cfg.t,s:cfg.s,f};u=1;E.dirty=true;X.refresh()});      // 快到正好的份数，就吸过去
+$('#bNext').addEventListener('click',()=>{halt();commit();const o=rest(3)[0];if(o)film().run([seg(o)],again);else again()});
+$('#bSwap').addEventListener('click',()=>{halt();commit();film().run([seg({k:'swap',t:Math.min(cfg.t,cfg.s),s:Math.max(cfg.t,cfg.s),f:0})],again)});
+$('#bUndo').addEventListener('click',()=>{halt();if(op){op=null;u=0;again();return}const h=H.pop();if(!h)return;film().run([{d:.8,on:()=>{M=h.M;id=h.id;op=Object.assign({},h.op,{back:1});u=1},f:v=>{u=1-v},off:()=>{op=null;u=0}}],again)});
+const renew=()=>{fresh();R=cfg.rhs===3?[0,0,0]:cfg.third==='dep'?X0.slice():[2,1,1];cfg.col=-1;again()};
+$$('[data-third]').forEach(b=>b.addEventListener('click',()=>{halt();cfg.third=b.dataset.third;renew()}));$$('[data-star]').forEach(b=>b.addEventListener('click',()=>{halt();cfg.b=STARS[b.dataset.star].slice();renew()}));
+const DO={fly:()=>{halt();flights()},redo:()=>{const s=X.sc();halt();if(E.look)look(false);fresh();jump(s.lv[0]);cfg.col=-1;R=X.is(6)?[0,0,0]:R;again();s.play()},look:()=>{X.clear();commit();look(!E.look)},units:()=>{halt();commit();jump(3);units()},flip:()=>{halt();film().run([turn(cfg.flip?0:1)],again)},crunch:()=>{halt();crunch()},step:()=>{halt();E.go2=undefined;if(cfg.k<8)stroll(1)},zero:()=>{halt();E.go2=undefined;cfg.k=0;again()}};
+$('#own').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.do)DO[d.do]();else if(d.pair){halt();cfg.pair=d.pair;cfg.col=-1;cfg.done=3;if(X.is(7)){cfg.flip=0;E.fl=0}again();regroup()}
+  else if(d.stars){halt();cfg.stars=+d.stars;cfg.cell=[cfg.cell[0],Math.min(cfg.cell[1],cfg.stars-1)];again();flights()}
+  else if(d.any){halt();commit();jump(3);cfg.any=d.any==='a';cfg.col=cfg.any?-1:0;if(cfg.third==='good')R=VV.combine(inv(GOOD),cfg.any?cfg.at:[1,0,0]);again();regroup()}
+  else if(d.swap){halt();cfg.swap=d.swap==='1';again();if(NV.RM||!X.S)tinyNow();else tiny();again()}
+  else if(d.own){halt();cfg.own=d.own;cfg.k=0;E.go2=undefined;again();stroll(d.own==='x'?6:4)}});
+$('#own').addEventListener('input',e=>{const v=+e.target.value,i=e.target.id;halt();
+  if(i==='oT'){commit();R=VV.add(X0,NL,v)}else if(i==='oM'){cfg.m=v;tinyNow()}else if(i==='oC'){cfg.n=v;E.gb=undefined}
+  else if(i.startsWith('oB')){cfg.at=cfg.at.map((q,k)=>k===+i[2]?v:q);if(cfg.third==='good')R=VV.combine(inv(GOOD),cfg.at).map(q=>+q.toFixed(12))}
+  E.dirty=true;X.refresh()});
+window.VM1={cfg,E,X,GOOD,DEP,X3,STARS,I3,mul,tr,beside,inv,two,work,expand,cramer,years,sweep,dominant,errs,path,rest,get M(){return M},get H(){return H},get R(){return R},show,read,get code(){return $('#code').dataset.src}};      // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>

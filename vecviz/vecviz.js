@@ -1,5 +1,6 @@
-/* vecviz.js v0.1 — 「从一支箭头到支持向量机」这套课的公共零件
+/* vecviz.js v0.2 — 「从一支箭头到支持向量机」这套课的公共零件
  * 空间（有格子有刻度，把一列数换成画面里的位置）、一份一个环的箭头、一堆平面和它们的交线、飞船、星星、推导板、工具箱条、去硬币课的链接、按章排的路线。
+ * 第1层添的：数字墙和贴着星星的墙（能一刀一刀消）、整套的天上（路、飞船、垂线）、整只的石台配方图、一段接一段地放。
  * 依赖：three.js r128、nnviz.js、mvworld.js、pgviz.js；飞船用动画画法，要再加 pleintoon.js，没加载也照样能用。
  * 一页课的骨架用 PG.lesson；本文件把它的两行代码条换成工具箱条，把它的路线换成按章排的。
  *
@@ -9,7 +10,7 @@
  */
 (function(root){
 'use strict';
-const VV={version:'0.1.0'};
+const VV={version:'0.2.0'};
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 /* ---------- 约定：第一、二、三支箭头，第一、二、三行 ---------- */
@@ -19,6 +20,11 @@ VV.DIR=['往右','往前','往上'];VV.NTH=['一号','二号','三号'];
 VV.hex=c=>'#'+c.toString(16).padStart(6,'0');
 VV.num=(v,d=2)=>{const s=(Math.abs(v)<5e-10?0:v).toFixed(d).replace(/\.?0+$/,'');return (s==='-0'?'0':s||'0').replace('-','−')};   // 3、2.5、−1：去掉末尾的 0
 VV.vec=(a,d=2)=>`(${a.map(v=>VV.num(v,d)).join(', ')})`;
+// 两位小数写得尽的写小数（0.5、−0.75），写不尽的写分数（4/3），都不是就取两位
+const cut3=v=>{if(Math.abs(v)<5e-10||Math.abs(v-Math.round(v*100)/100)<1e-9)return null;for(let q=3;q<=12;q++){const p=Math.round(v*q);if(Math.abs(v*q-p)<1e-9)return [p,q]}return null};
+VV.frac=(v,d=2)=>{const f=cut3(v);return f?`${f[0]<0?'−':''}${Math.abs(f[0])}/${f[1]}`:VV.num(v,d)};
+VV.fvec=a=>`(${a.map(v=>VV.frac(v)).join(', ')})`;
+VV.tf=(v,d=2)=>{const f=cut3(v);return f?`${f[0]<0?'-':''}\\tfrac{${Math.abs(f[0])}}{${f[1]}}`:VV.num(v,d).replace('−','-')};      // 写进 TeX
 
 /* ---------- 工具箱：和 ref/box.py 逐行对应。矩阵写成一行一行的数组 ---------- */
 VV.combine=(V,x)=>{const s=V.map(()=>0);x.forEach((k,j)=>V.forEach((r,i)=>{s[i]+=k*r[j]}));return s};      // V 的每一列是一支箭头，x 是各走几份
@@ -38,6 +44,22 @@ VV.sols=(A,b)=>{                                 // 有几个解：one 正好一
   const n=A[0].length,{R,piv}=VV.rref(A.map((r,i)=>[...r,b[i]]));if(piv.includes(n))return {k:'none',x:null,N:VV.null(A)};
   const x=new Array(n).fill(0);piv.forEach((c,r)=>{x[c]=R[r][n]});return {k:piv.length===n?'one':'many',x,N:VV.null(A)};
 };
+// 一刀一刀消，和手算一样：打头的数是 0 才对调。n 是左边几列。返回 [{k 做什么, t 哪一行, s 减掉谁, f 几份, M 做完的样子}, ...]
+// sub 是第 t 行减掉 f 份第 s 行，swap 是两行对调，div 是第 t 行除以 f
+VV.cuts=(M0,n,{up=true,div=true}={})=>{
+  let M=M0.map(r=>r.slice());const out=[],piv=[],Z=1e-9,go=(k,t,s,f)=>{const op={k,t,s,f};M=VV.cut(M,op);op.M=M;out.push(op)};let r=0;
+  for(let j=0;j<n&&r<M.length;j++){
+    let p=r;while(p<M.length&&Math.abs(M[p][j])<=Z)p++;if(p===M.length)continue;
+    if(p!==r)go('swap',r,p,0);for(let i=r+1;i<M.length;i++)if(Math.abs(M[i][j])>Z)go('sub',i,r,M[i][j]/M[r][j]);
+    piv.push(j);r++;
+  }
+  if(up)for(let q=piv.length-1;q>=0;q--)for(let i=q-1;i>=0;i--)if(Math.abs(M[i][piv[q]])>Z)go('sub',i,q,M[i][piv[q]]/M[q][piv[q]]);
+  if(div)piv.forEach((j,q)=>{if(M[q][j]!==1)go('div',q,q,M[q][j])});
+  return out;
+};
+VV.cut=(M,o,u=1)=>M.map((r,i)=>o.k==='swap'?M[i===o.t?o.s:i===o.s?o.t:i]:i!==o.t?r:o.k==='sub'?r.map((v,j)=>v-u*o.f*M[o.s][j]):u===1?r.map(v=>v/o.f):r.map(v=>v*(1+u*(1/o.f-1))));      // u 从 0 到 1：做到一半是什么样
+// 消到哪一级了：每一级打头的数在 [行, 列]；done 是不是已经消成台阶
+VV.stair=(M,n,eps=1e-9)=>{const P=[],z=v=>Math.abs(v)<=eps;let r=0,j=0;for(;j<n&&r<M.length;j++){if(M.slice(r).every(q=>z(q[j])))continue;if(z(M[r][j])||!M.slice(r+1).every(q=>z(q[j])))break;P.push([r,j]);r++}return {P,done:j===n||r===M.length}};
 VV.dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);VV.norm=a=>Math.sqrt(VV.dot(a,a));
 VV.cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 VV.add=(a,b,k=1)=>a.map((v,i)=>v+k*b[i]);VV.lerp=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
@@ -129,18 +151,18 @@ VV.planes=(S,o)=>{
   const P={L,lo,hi,
     set(i,nv,d,col,w={}){const l=L[i],raw=VV.clip(nv,d,lo,hi),p=raw.map(v=>F.at(v)),a=l.g.attributes.position;l.q=[nv,d,col,p,raw];let k=0;for(let j=1;j+1<p.length;j++)[p[0],p[j],p[j+1]].forEach(v=>a.setXYZ(k++,v.x,v.y,v.z));l.g.setDrawRange(0,k);a.needsUpdate=true;l.m.material.color.set(col);l.m.material.opacity=op*(w.k===undefined?1:w.k);return P},
     end(k=n){let e=0;for(let i=0;i<n;i++){const l=L[i];if(i>=k){l.q=null;l.g.setDrawRange(0,0);continue}const p=l.q[3];for(let j=0;j<p.length;j++)ed.set(e++,p[j],p[(j+1)%p.length],l.q[2])}ed.end(e);return P},
-    seams(pairs,col=0xF0F9FF){let e=0;const R=[];pairs.forEach(([i,j])=>{const a=L[i].q,b=L[j].q;if(!a||!b)return;const s=VV.seam(a[0],a[1],b[0],b[1],lo,hi);if(s){R.push(s);sm.set(e++,F.at(s[0]),F.at(s[1]),col)}});sm.end(e);return R}};
+    seams(pairs,col=0xF0F9FF){let e=0;const R=[];pairs.forEach(([i,j,c,w])=>{const a=L[i].q,b=L[j].q;if(!a||!b)return;const s=VV.seam(a[0],a[1],b[0],b[1],lo,hi);if(s){R.push(s);sm.set(e++,F.at(s[0]),F.at(s[1]),c===undefined?col:c,w)}});sm.end(e);return R}};
   // 名字放哪个角上：离别的平面最远的那个角。up 是多偏向上面
   P.spot=(i,up=.25)=>{const q=L[i].q;if(!q||!q[4].length)return null;let b=-1e9,k=0;q[4].forEach((v,j)=>{let m=1e9;L.forEach((l,c)=>{if(c!==i&&l.q)m=Math.min(m,Math.abs(VV.dot(l.q[0],v)-l.q[1])/VV.norm(l.q[0]))});const w=(m>1e8?0:m)+up*v[2];if(w>b){b=w;k=j}});return q[4][k]};
   return P;
 };
-// 盒子的十二条棱，和三条带刻度的边。o：names、colors、edge 刻度放在哪几条棱上（默认挨着镜头的那几条）、at 名字放在 [刻度几, 往外几份]
+// 盒子的十二条棱，和三条带刻度的边。o：names、colors、edge 刻度放在哪几条棱上（默认挨着镜头的那几条）、at 名字放在 [刻度几, 往外几份]。返回的 tags[k] 是第 k 条边上的标签，spots[k] 是名字在哪
 VV.crate=(S,F,o={})=>{
   const id=o.group||F.id,{lo,hi}=F,C=i=>[i&1?hi[0]:lo[0],i&2?hi[1]:lo[1],i&4?hi[2]:lo[2]],B=PG.bars(S,{group:id,n:12,size:o.size||.018,color:0x3B5478});
   EDGE.forEach(([i,j],k)=>B.set(k,F.at(C(i)),F.at(C(j))));B.end(12);
-  const nm=o.names,co=o.colors||VV.COL,g=o.gap||.34/F.u,num=(v,t)=>S.label(String(t).replace('-','−'),F.at(v),{group:id,cls:'sm',minPPU:o.minPPU||0}),nam=(v,i)=>S.label(`<b style="color:${VV.hex(co[i])}">${nm[i]}</b>`,F.at(v),{group:id});
+  const nm=o.names,co=o.colors||VV.COL,g=o.gap||.34/F.u,num=(v,t)=>S.label(String(t).replace('-','−'),F.at(v),{group:id,cls:'sm',minPPU:o.minPPU||0}),nam=(v,i)=>S.label(`<b style="color:${VV.hex(co[i])}">${nm[i]}</b>`,F.at(v),{group:id});B.tags=[[],[],[]];B.spots=[];
   const R=o.edge||[[null,lo[1],lo[2]],[lo[0],null,lo[2]],[hi[0],lo[1],null]],off=o.off||[[0,-g,0],[-g,0,0],[g*.8,-g*.4,0]];
-  R.forEach((e,k)=>{for(let i=lo[k];i<=hi[k];i++){const v=e.slice();v[k]=i;num(VV.add(v,off[k]),i)}const v=e.slice(),h=o.at&&o.at[k];v[k]=h?h[0]:(lo[k]+hi[k])/2;nam(VV.add(v,off[k],h?h[1]:o.far||2.5),k)});
+  R.forEach((e,k)=>{for(let i=lo[k];i<=hi[k];i++){const v=e.slice();v[k]=i;B.tags[k].push(num(VV.add(v,off[k]),i))}const v=e.slice(),h=o.at&&o.at[k];v[k]=h?h[0]:(lo[k]+hi[k])/2;const p=VV.add(v,off[k],h?h[1]:o.far||2.5);B.spots.push(p);B.tags[k].push(nam(p,k))});
   return B;
 };
 
@@ -182,11 +204,127 @@ VV.star=(S,o)=>{
   return A;
 };
 
+/* ---------- 一段接一段地放 ---------- */
+// film.run([{d 几秒, f(u) 从 0 到 1 每帧叫一次, on 开始时, off 放完时, wait 先等多久, gap 放完歇多久}, ...], 全放完以后)；film.stop()
+VV.film=S=>{
+  const F={on:false,q:null},next=now=>{const Q=F.q;if(++Q.i>=Q.L.length){const t=Q.then;F.stop();if(t)t();return}Q.s=now+(Q.L[Q.i].wait||0);Q.go=Q.end=false};
+  F.stop=()=>{F.q=null;F.on=false};
+  F.run=(L,then)=>{F.stop();if(!S||NV.RM){L.forEach(q=>{if(q.on)q.on();if(q.f)q.f(1);if(q.off)q.off()});if(then)then();return}F.q={L,i:-1,then};F.on=true;next(NV.clock())};
+  if(S)S.onFrame(now=>{
+    const Q=F.q;if(!Q||now<Q.s)return;const q=Q.L[Q.i];if(!Q.go){Q.go=true;if(q.on)q.on();if(F.q!==Q)return}
+    const v=q.d?clamp((now-Q.s)/q.d,0,1):1;if(!Q.end){if(q.f)q.f(v<.5?2*v*v:1-(-2*v+2)**2/2);if(v>=1){Q.end=true;if(q.off)q.off()}}
+    if(F.q===Q&&now>=Q.s+(q.d||0)+(q.gap||0))next(now);
+  });
+  return F;
+};
+
+/* ---------- 数字墙：一格一个方块、一个数。每一格放在哪儿都行，所以能一行往下减、两行对调、整块翻个面 ---------- */
+// o：group、n 最多几格、cell 一格多大、scale 多大的数算亮到头、cap 再大也只按这么大上色、depth:[最薄, 最厚]、cls 数字的样子、text 数怎么写（默认 VV.frac；false 就不写）
+// G.set(i, 放哪儿, 数, {k 亮度, lift 往前凸多少, hot 镶一圈绿边, t 换成别的字})；G.end(用了几格)
+VV.grid=(S,o)=>{
+  const n=o.n,c=o.cell||1,w=c*(o.fill||.9),sc=o.scale||5,[d0,d1]=o.depth||[.16,.62],id=o.group,gp=S.group(id),tx=o.text===undefined?VV.frac:o.text,cas=o.cascade===undefined?.03:o.cascade;
+  const g=new THREE.BoxGeometry(1,1,1);g.translate(0,0,.5);const m=new THREE.InstancedMesh(g,NV.litMat(),n),rg=new THREE.Shape(),ho=new THREE.Path();[[rg,.5],[ho,.44]].forEach(([q,a])=>{q.moveTo(-a,-a);q.lineTo(a,-a);q.lineTo(a,a);q.lineTo(-a,a);q.closePath()});rg.holes.push(ho);const h=new THREE.InstancedMesh(new THREE.ShapeGeometry(rg),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}),o.hot||9),cap=o.cap||1e300;
+  [m,h].forEach(q=>{q.frustumCulled=false;for(let i=0;i<q.count;i++)q.setColorAt(i,S.C.zero)});m.count=h.count=0;S.add(id,m,h);
+  const L=tx?[...Array(n)].map(()=>S.label('',[0,-99,0],{group:id,cls:o.cls||'mid'})):[],q=[...Array(n)].map(()=>({p:V3(0,-99,0),v:0,k:1,K:1,z:0,Z:0,hot:0,t:undefined}));
+  const M=new THREE.Matrix4(),tc=new THREE.Color(),mint=new THREE.Color(0x00F2A9);
+  const deep=v=>d0+(d1-d0)*Math.min(1,Math.abs(clamp(v,-cap,cap))/sc),G={mesh:m,n,cell:c,q,used:0,dirty:true,live:true,deep,
+    set(i,p,v,e={}){const a=q[i];a.p.copy(p);a.v=v;a.K=e.k===undefined?1:e.k;a.Z=e.lift||0;a.hot=e.hot||0;a.t=e.t;if(e.now||NV.RM){a.k=a.K;a.z=a.Z}return G},
+    end(k=n){if(k<G.used)for(let i=k;i<G.used;i++)if(L[i])L[i].p.set(0,-99,0);G.used=k;G.dirty=true;return G}};
+  gp.anim.push(()=>{G.live=true;G.dirty=true});
+  S.onFrame((now,dt)=>{
+    if(!gp.vis||!G.dirty&&!G.live)return;const e=Math.min(1,dt*9);let live=false,b=0;
+    for(let i=0;i<G.used;i++){
+      const a=q[i],u=NV.RM?1:clamp((now-gp.at-i*cas)/.35,0,1),s=Math.max(1e-4,1-(1-u)**3);if(u<1)live=true;
+      if(Math.abs(a.K-a.k)>.004||Math.abs(a.Z-a.z)>.002){a.k+=(a.K-a.k)*e;a.z+=(a.Z-a.z)*e;live=true}else{a.k=a.K;a.z=a.Z}
+      const v=clamp(a.v,-cap,cap),d=deep(a.v),z=a.p.z+a.z;
+      m.setMatrixAt(i,M.makeScale(s*w,s*w,s*d).setPosition(a.p.x,a.p.y,z));NV.signColor(Math.abs(v)<1e-9?0:v,sc,tc);if(a.k<1)tc.lerp(S.C.bg,.8*(1-a.k));m.setColorAt(i,tc);
+      if(a.hot&&b<h.instanceMatrix.count){h.setMatrixAt(b,M.makeScale(s*w*1.02,s*w*1.02,1).setPosition(a.p.x,a.p.y,z+s*d+.012));h.setColorAt(b++,a.hot===1?mint:tc.set(a.hot))}
+      const l=L[i];if(l){l.p.set(a.p.x,a.p.y,z+d+.08);const t=a.t===undefined?tx(a.v):a.t;if(l.t!==t){l.t=t;l.el.textContent=t}const f=(.24+.76*a.k).toFixed(2);if(l.f!==f){l.f=f;l.el.style.opacity=f}}
+    }
+    m.count=G.used;h.count=b;m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=h.instanceMatrix.needsUpdate=h.instanceColor.needsUpdate=true;G.live=live;G.dirty=false;
+  });
+  return G;
+};
+
+/* ---------- 贴着星星的墙：左边 n 列是箭头，隔一条缝，右边是星星。一刀一刀消用它 ---------- */
+// o：group、x y z 正中间、cell、rows、n、rhs 右边几列、heads 每列的名字、names 每行的名字、colors 每行的颜色、gap 缝有几格宽、eps 多小算 0
+// W.paint(M, {op:{k,t,s,f} 正在做的这一刀, u 做到几成, id 每一行用第几种颜色（对调以后，颜色跟着内容走，名字跟着位置走）, dim(r, c) 亮度, plain 不标台阶, bad 左边全是 0、右边不是 0 的那一行})；W.hit(e) 鼠标在哪一格
+VV.wall=(S,o)=>{
+  const id=o.group,c=o.cell,R=o.rows,n=o.n,m=n+o.rhs,ep=o.eps===undefined?1e-9:o.eps,gp=(o.gap===undefined?.34:o.gap)*c,z0=o.z||0,x0=o.x-((m-1)*c+gp)/2,y0=o.y+(R-1)/2*c,co=o.colors||VV.ROW,X=j=>x0+j*c+(j>=n?gp:0),Y=r=>y0-r*c,P=(r,j,z=0)=>V3(X(j),Y(r),z0+z);
+  const G=VV.grid(S,{group:id,n:R*m,cell:c,scale:o.scale,cap:o.cap,cls:o.cls,hot:R+1,text:o.text}),B=PG.bars(S,{group:id,n:2*R+3,size:.05}),K=PG.bars(S,{group:id,n:4,size:.045});
+  const nm=(o.names||[...Array(R)].map((_,i)=>`第${i+1}行`)).map((t,i)=>S.label(`<b style="color:${VV.hex(co[i])}">${t}</b>`,P(i,0,.3),{group:id})),hd=(o.heads||[]).map((t,j)=>S.label(t,[X(j),Y(0)+c*.88,z0+.3],{group:id})),nt=S.label('',[0,-99,0],{group:id,cls:'eq'});
+  const W={G,X,Y,P,R,n,m,cell:c,heads:hd,names:nm,box:PG.b3(X(0)-c*(o.left===undefined?1.35:o.left),X(m-1)+c*(o.right===undefined?1.05:o.right),Y(R-1)-c*1.25,Y(0)+c*1.12,z0,z0+.7)};
+  W.paint=(M,w={})=>{
+    const op=w.op,u=w.u||0,T=VV.stair(M,n,ep),id0=w.id||nm.map((_,i)=>i),sw=op&&op.k==='swap',lead=op&&op.k==='sub'?M[op.s].findIndex((v,j)=>j<n&&Math.abs(v)>ep):-1;
+    const dy=r=>!sw||r!==op.t&&r!==op.s?0:(r===op.t?-1:1)*(op.s-op.t)*c*u,dz=r=>sw&&(r===op.t||r===op.s)?(r===op.t?1:-.6)*Math.sin(Math.PI*u)*.7:0;
+    M.forEach((row,r)=>{const act=!op||r===op.t||r===op.s,q=op&&op.k!=='swap'?(r===op.s&&op.s!==op.t?.42:r===op.t?.2:0):0;
+      row.forEach((v,j)=>{const at=P(r,j);at.y+=dy(r);at.z+=dz(r);const h=!w.plain&&(T.P.some(a=>a[0]===r&&a[1]===j)||op&&r===op.s&&j===lead);G.set(r*m+j,at,v,{k:(act?1:.5)*(w.dim?w.dim(r,j):1),lift:q,hot:w.bad===r&&j===n?0xFB7185:h?1:0})});
+      const l=nm[r],k=VV.hex(co[id0[r]]);if(l.k!==k){l.k=k;l.el.firstChild.style.color=k}l.p.set(X(0)-c*.98,Y(r),z0+.3+q)});G.end(R*m);
+    // 台阶：每一级从打头的数左边走到下一级，再往下。贴着这一级方块的正面画，才不会压到下面的数
+    let k=0;const p=T.P,z=z0+.02,e=c*.5,line=(a,b,d,f,v)=>{const h=z0+G.deep(v)+.03;B.set(k++,V3(a,b,h),V3(d,f,h),0xF0F9FF,.045)};
+    if(!w.plain&&!sw)p.forEach(([r,j],i)=>{const y=Y(r)-e,x1=i+1<p.length?X(p[i+1][1])-e:T.done?X(n-1)+e:X(j)+e;line(X(j)-e,y,x1,y,M[r][j]);if(i+1<p.length)line(x1,y,x1,Y(p[i+1][0])-e,M[p[i+1][0]][p[i+1][1]])});
+    if(o.rhs)B.set(k++,V3(X(n)-e-gp/2,Y(0)+e,z),V3(X(n)-e-gp/2,Y(R-1)-e,z),0x64748B,.03);B.end(k);
+    // 这一刀：从哪一行出来，减到哪一行上；墙下面写一遍
+    const tag=r=>`<span style="color:${VV.hex(co[id0[r]])}">第${r+1}行</span>`,put=t=>{nt.el.innerHTML=t;nt.p.set((X(0)+X(m-1))/2,Y(R-1)-c*.98,z0+.5)};K.end(0);
+    if(!op&&w.bad>=0)put(`<span style="color:#FB7185">0 = ${VV.frac(M[w.bad][n])}，凑不出来</span>`);
+    else if(!op)nt.p.set(0,-99,0);
+    else if(sw)put(`${tag(op.t)} 和 ${tag(op.s)} 对调`);
+    else if(op.k==='div')put(`${tag(op.t)} 除以 ${VV.frac(op.f)}`);
+    else if(Math.abs(op.f)<1e-9)nt.p.set(0,-99,0);
+    else{const a=X(m-1)+c*.6,b=a+c*.3,s=co[id0[op.s]],ys=Y(op.s),yt=Y(op.t),zz=z0+.5,h=c*.13;K.set(0,V3(a,ys,zz),V3(b,ys,zz),s);K.set(1,V3(b,ys,zz),V3(b,yt,zz),s);K.set(2,V3(b,yt,zz),V3(a,yt,zz),s);K.set(3,V3(a,yt-h,zz),V3(a,yt+h,zz),s,.06);K.end(4);
+      put(`${tag(op.t)} ${op.f>0?'减掉':'加上'} ${(o.text||VV.frac)(Math.abs(op.f))} 份 ${tag(op.s)}`)}
+    return W;
+  };
+  W.hit=e=>{const h=S.pick(e,[G.mesh]);return h&&h.instanceId<R*m?[Math.floor(h.instanceId/m),h.instanceId%m]:null};
+  return W;
+};
+
+/* ---------- 天上，整套的：格子、刻度、往上那根轴、几支箭头接起来的路、垂线、停在哪 ---------- */
+// o：group、u、lo、hi、mid、n 几支箭头、ship（VV.ship，几片天可以共用一艘）、r 箭头粗细、bare 不写名字和刻度。K.paint(几支箭头, 各开几份, {ok 停上去了})：返回停在哪
+VV.sky=(S,o)=>{
+  const id=o.group,F=VV.space(S,o),n=o.n||3,DY=.07;VV.floor(S,F,{more:o.more===undefined?2:o.more});if(!o.bare)VV.axes(S,F,{minPPU:o.minPPU}).side(1);else{const q=PG.bars(S,{group:id,n:2,size:.028});q.set(0,F.at([0,0,0]),F.at([o.hi[0]+.45,0,0]),VV.ROW[0]);q.set(1,F.at([0,0,0]),F.at([0,o.hi[1]+.45,0]),VV.ROW[1]);q.end(2)}
+  const h=o.hi[2]+.3,up=PG.bars(S,{group:id,n:1,size:.028});up.set(0,F.at([0,0,0]),F.at([0,0,h]),VV.ROW[2]);up.end(1);if(!o.bare)S.label(`<b style="color:${VV.hex(VV.ROW[2])}">往上</b>`,F.at([0,0,h+.36/F.u]),{group:id});if(!o.bare)for(let q=1;q<=o.hi[2];q++)S.label(String(q),F.at([-.26/F.u,0,q]),{group:id,cls:'sm',minPPU:o.minPPU===undefined?26:o.minPPU});
+  const path=VV.arrows(S,{group:id,n,r:o.r}),drop=PG.bars(S,{group:id,n:n+12,size:.016,color:0x5F7FA8,opacity:.7}),pt=S.label('',[0,-99,0],{group:id,cls:'pt'}),rt=V3(),K={F,path,p:[0,0,0],box:F.box(o.lo,o.hi),pt};let at=null;
+  K.paint=(M,x,w={})=>{
+    const P=[[0,0,0]];M.forEach((v,j)=>{const a=P[j],b=VV.add(a,v,x[j]);P.push(b);path.set(j,F.at(a,DY),F.at(b,DY),VV.COL[j],{units:x[j]})});path.end(M.length);
+    let k=0;const foot=v=>{if(Math.abs(v[2])<.03)return;drop.set(k++,F.at(v,DY),F.at([v[0],v[1],0]));for(let i=0;i<2;i++)drop.set(k++,F.at([v[0]-(i?0:.14),v[1]-(i?.14:0),0],.01),F.at([v[0]+(i?0:.14),v[1]+(i?.14:0),0],.01))};P.slice(1).forEach(foot);(w.also||[]).forEach(foot);drop.end(k);
+    K.p=P[P.length-1];at=F.at(K.p,DY);if(o.ship)o.ship.set(at);pt.el.textContent=w.quiet?'':VV.vec(K.p,1);return K.p;
+  };
+  S.onFrame(()=>{if(!at)return;rt.setFromMatrixColumn(S.camera.matrixWorld,0);pt.p.copy(at).addScaledVector(rt,o.side||1.02);pt.p.y+=.2});
+  return K;
+};
+
+/* ---------- 石台上的立体配方图，整只的：石台、方盒子、几张平面和交线、绿球、转盘 ---------- */
+// o：group、u 一格多大、mid 正中间、lo hi、yaw、n 最多几张、opacity、crate 传给 VV.crate 的、with 一起搁上转盘的分组、side 平面的名字多不愿意往右放（右边挨着别的东西时用）。Q.el：镜头从多高看，排名字的时候用
+// Q.set([{n 法线, d, col, name, k 亮度}, ...], {seams:[[i, j, 颜色, 粗细], ...]})：全是 0 的那一张不画；Q.dot([三个份数] 或 null, 旁边写什么)
+VV.cube=(S,o)=>{
+  const id=o.group,u=o.u,lo=o.lo||[-1,-1,-1],hi=o.hi||[3,3,3],C=VV.space(S,{group:id,u,lo,hi,yaw:o.yaw||0,mid:o.mid}),w=u*(hi[0]-lo[0]),mid=lo.map((v,k)=>(v+hi[k])/2),c=C.at(mid),n=o.n||3;
+  const bs=new THREE.Group();[['top',w*1.04,.12,-.08],['body',w*.98,.42,-.34],['foot',w*.8,.3,-.7]].forEach(([m,a,h,y])=>bs.add(MV.boxMesh(a,h,a,MV.mat(m),0,y,0)));bs.position.set(c.x,C.at(lo).y,c.z);bs.rotation.y=C.yaw;S.add(id,bs);
+  const crate=VV.crate(S,C,Object.assign({names:['一号几份','二号几份','三号几份'],minPPU:20,edge:[[null,lo[1],lo[2]],[hi[0],null,lo[2]],[lo[0],hi[1],null]],off:[[0,-.3,0],[.3,0,0],[0,.28,0]],far:2.9,at:[null,null,[lo[2]-.55,2.1]]},o.crate));
+  const P=VV.planes(S,{group:id,frame:C,n,opacity:o.opacity||.22}),nm=[...Array(n)].map(()=>S.label('',[0,-99,0],{group:id,cls:'eq'})),T=VV.turn(S,c),to=nm.map(()=>null),cur=nm.map(()=>null),far=V3(0,-99,0);
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(o.ball||.15,22,16),new THREE.MeshLambertMaterial({color:0x00F2A9,emissive:0x00F2A9,emissiveIntensity:.5}));ball.renderOrder=9;S.add(id,ball);const bl=S.label('',[0,-99,0],{group:id,cls:'pt'});
+  const Q={C,P,crate,el:27,turn:T,ball,c,w,box:PG.b3(c.x-w*.66,c.x+w*.66+.2,c.y-w*.5-.75,c.y+w*.5+.2,c.z-w*.5,c.z+w*.5)};
+  T.adopt(id,...(o.with||[]));
+  // 名字放哪个角：按镜头里的样子排，别压着轴的名字，也别互相压着；离别的平面远一点、高一点。v 是配方里的位置
+  const eye=v=>{const p=C.at(v).sub(c),a=T.b,e=Q.el*Math.PI/180,co=Math.cos(a),si=Math.sin(a);return [(p.x*co+p.z*si)/u,(p.y*Math.cos(e)-(p.z*co-p.x*si)*Math.sin(e))/u]},out=v=>VV.add(v,VV.add(v,mid,-1),.09);
+  const wide=t=>[...String(t).replace(/<[^>]+>/g,'')].reduce((s,c)=>s+(c.charCodeAt(0)>255?.27:.14),0),corner=(i,used,now,w)=>{let b=-1e9,k=null;P.L[i].q[4].forEach(v=>{let m=9;P.L.forEach((l,j)=>{if(j!==i&&l.q)m=Math.min(m,Math.abs(VV.dot(l.q[0],v)-l.q[1])/VV.norm(l.q[0]))});const p=eye(out(v)),free=Math.min(1,...used.map(q=>Math.max(Math.abs(p[0]-q[0])/((q[2]+w)/2+.25),Math.abs(p[1]-q[1])/.45)));
+    const s=.6*Math.min(m,1)+.14*p[1]+1.6*free-(o.side||0)*Math.max(0,p[0]-.6)+(now&&now.distanceTo(C.at(out(v),.12))<.05*u?.22:0);if(s>b){b=s;k=v}});return k};
+  Q.set=(L,e={})=>{
+    let k=0;const ix=L.map(r=>VV.norm(r.n)<1e-6||!VV.clip(r.n,r.d,lo,hi).length?-1:k++);L.forEach((r,i)=>{if(ix[i]>=0)P.set(ix[i],r.n,r.d,r.col,{k:r.k})});P.end(k);
+    Q.seams=P.seams((e.seams||L.flatMap((_,i)=>L.slice(i+1).map((_,j)=>[i,i+1+j]))).filter(q=>ix[q[0]]>=0&&ix[q[1]]>=0).map(([a,b,...r])=>[ix[a],ix[b],...r]));
+    const used=crate.spots.map((v,k)=>[...eye(v),k===2?.6:1.1]);const by=nm.map((_,i)=>i).sort((a,b)=>wide(L[b]&&L[b].name||'')-wide(L[a]&&L[a].name||''));by.forEach(i=>{const l=nm[i],r=L[i],v=r&&r.name&&ix[i]>=0&&corner(ix[i],used,to[i],wide(r.name));if(!v){to[i]=cur[i]=null;T.put(l,far);return}used.push([...eye(out(v)),wide(r.name)]);to[i]=C.at(out(v),.12);l.el.innerHTML=`<span style="color:${VV.hex(r.col)}">${r.name||''}</span>`;if(!cur[i]||NV.RM){cur[i]=to[i].clone();T.put(l,cur[i])}});
+    return Q;
+  };
+  Q.dot=(x,t)=>{if(!x){ball.position.copy(far);T.put(bl,far);return Q}const p=C.at(x);ball.position.copy(p).sub(T.c);T.put(bl,p.clone().add(V3(0,.36,0)));bl.el.textContent=t===undefined?VV.fvec(x):t;return Q};
+  S.onFrame((now,dt)=>{nm.forEach((l,i)=>{if(!to[i]||!cur[i])return;if(cur[i].distanceToSquared(to[i])<1e-5)return;cur[i].lerp(to[i],Math.min(1,dt*6));T.put(l,cur[i])})});
+  return Q;
+};
+
 /* ---------- 讲解面板里的东西 ---------- */
 // 推导板：o = {title, rows:[{t 式子（TeX）, s 一句话, l 左边, r 右边, ne 本来就不该相等}]}。左右两边各自算，相等才打勾
 VV.proof=(el,o)=>{
   el.hidden=!o;if(!o)return;const d=el.querySelector('details'),open=d?d.open:false,key=JSON.stringify(o);if(el.dataset.k===key)return;el.dataset.k=key;
-  const sh=v=>Array.isArray(v)?VV.vec(v):VV.num(v),df=(a,b)=>Array.isArray(a)?Math.max(...a.map((v,i)=>Math.abs(v-b[i]))):Math.abs(a-b);
+  const sh=v=>Array.isArray(v)?Array.isArray(v[0])?v.map(sh).join(' '):VV.fvec(v):VV.frac(v),df=(a,b)=>Array.isArray(a)?Math.max(...a.map((v,i)=>df(v,b[i]))):Math.abs(a-b);      // 数、一列数、一面墙都行
   const li=o.rows.map(q=>{const ok=df(q.l,q.r)<1e-9;return `<li><div class="tx">${NV.tex(q.t)}</div>${q.s?`<p>${q.s}</p>`:''}<p class="lr"><span>左边 <b>${sh(q.l)}</b></span><span>右边 <b>${sh(q.r)}</b></span><em class="${ok!==!!q.ne?'ok':'no'}">${ok?'相等':'不相等'}</em></p></li>`}).join('');
   if(d&&d.dataset.t===o.title){d.querySelector('ol').innerHTML=li;return}
   el.innerHTML=`<details${open?' open':''} data-t="${NV.esc(o.title)}"><summary><b>推导板</b><span>${NV.esc(o.title)}</span></summary><ol>${li}</ol></details>`;
