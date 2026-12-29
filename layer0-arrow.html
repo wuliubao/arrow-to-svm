@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>从一支箭头到支持向量机 第0层</title>
+<meta name="description" content="开一艘小飞船，用两三支箭头去够一颗星，各开几份才停得上去？按列看是接箭头，按行看是找交点；有的正好一个解，有的没有，有的数不完。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400&family=Noto+Sans+SC:wght@400;600;900&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wuliubao/skills@nnviz--v1.1.0/plugins/nnviz/skills/nnviz-teaching-style/assets/nnviz.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wuliubao/coin-to-graph@655a2299c12aaeda599edd32feac415671906a13/pgviz/pgviz.css">
+<link rel="stylesheet" href="vecviz/vecviz.css">
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>第0层：一支箭头</h1>
+<p>机器学习里的东西，一只企鹅、一段声音、一张照片，最后都写成一列数。一列数能画成一支箭头。这一页开一艘小飞船，用两三支箭头去够一颗星：各开几份，才停得上去？问的就是一个线性方程组。</p>
+<p class="bk"><b>对着书看：</b>1.1 寻找直观的词语，2.1 线性方程组</p>
+</div></header>
+
+<section class="band main"><div class="in">
+<div class="viz">
+  <div class="stage" id="stage"><div class="load" id="load">正在加载 3D 视图…</div><div class="inset" id="inset" hidden><p id="insetT"></p><svg id="insetSvg" viewBox="0 0 280 130" role="img" aria-label="小图"></svg></div></div>
+  <div class="bar">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" id="play" class="pri">播放讲解</button>
+    <button type="button" id="next">下一步 →</button>
+    <button type="button" id="ov">总览</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="key">推进器：<i style="background:var(--a1)"></i>一号 <i style="background:var(--a2)"></i>二号 <i style="background:var(--a3)"></i>三号，箭头上每走满 1 份套一个环。方向：<i class="r" style="background:var(--r1)"></i>往右 <i class="r" style="background:var(--r2)"></i>往前 <i class="r" style="background:var(--r3)"></i>往上。红棍子是离星星还差多少。星星、淡箭头的尖、石台上的绿球都能拖；拖空白处转镜头，滚轮缩放。</p>
+  <div class="ctrl">
+    <div class="rd"><div class="big"><span>停在</span><output id="rP">—</output></div><div><span id="uS">星星在</span><output id="rS">—</output></div><div><span>还差</span><output id="rD">—</output></div><div><span>有几个解</span><output id="rN">—</output></div></div>
+    <div>
+      <label class="row" for="s0"><span class="a1">一号几份</span><input type="range" id="s0" min="-2" max="4" step="0.1" value="0"><output id="v0">0</output></label>
+      <label class="row" for="s1"><span class="a2">二号几份</span><input type="range" id="s1" min="-2" max="4" step="0.1" value="0"><output id="v1">0</output></label>
+      <label class="row" for="s2"><span class="a3">三号几份</span><input type="range" id="s2" min="-2" max="4" step="0.1" value="0"><output id="v2">0</output></label>
+    </div>
+    <div>
+      <div class="seg" role="group" aria-label="三号推进器"><span>三号换成</span><button type="button" data-third="good">(0, 1, 2)</button><button type="button" data-third="dep">(1, 2, 1)</button></div>
+      <div class="seg" role="group" aria-label="星星放在哪儿"><span>星星放在</span><button type="button" data-star="0">(3, 4, 3)</button><button type="button" data-star="1">(3, 3, 1)</button></div>
+      <div class="btns"><button type="button" class="pri" id="bSolve">帮我算</button><button type="button" id="bFly">从头飞一趟</button><button type="button" id="bReset">放回原样</button></div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+  <div class="code">
+    <div class="ch"><b>代码</b><span>复制出去就能跑，高亮的是这一步对应的行，绿色注释是现在算出来的数</span><button type="button" id="copy">复制</button></div>
+    <div class="two" id="two"></div>
+    <pre id="code" aria-label="线性组合和方程组的 Python 代码"></pre>
+  </div>
+</div>
+<aside class="panel">
+  <div class="cnt" id="cnt">总览</div>
+  <h2 id="st">全程总览</h2>
+  <p id="sd"></p>
+  <div class="fx" id="sf"></div>
+  <div class="own" id="own" hidden></div>
+  <div class="proof" id="proof" hidden></div>
+  <div class="coin" id="coin" hidden></div>
+  <p class="fw" id="fw"></p>
+</aside>
+</div></section>
+
+<section class="band flow"><div class="in">
+<div class="cols2">
+<div>
+  <h2>三个小实验</h2>
+  <ol class="tries">
+    <li><span><b>有没有正好两个解的</b>挑两个解，取它俩正中间，也是解；再取中间，还是。左上角随便编一万个方程组，数一数各有几个解。</span><button type="button" data-try="two">设好这个场景</button></li>
+    <li><span><b>方程多一个，少一个</b>两个推进器去够天上的星，三条线多半凑不到一点。三个推进器贴着地飞，答案又多得数不完。</span><button type="button" data-try="rows">设好这个场景</button></li>
+    <li><span><b>差一点点就平行</b>两支箭头几乎指着同一边。星星只挪 0.01，配方从 1、1 跳到 0、2。</span><button type="button" data-try="near">设好这个场景</button></li>
+  </ol>
+  <p class="note">推进器、星星都是编的，挑的是心算也能对上的数。页面上的数都和 <code>ref/layer0.py</code> 对过。</p>
+</div>
+<div>
+  <h2>这些零件后面去哪了</h2>
+  <div class="parts">
+    <div><b>各开几份</b><span>第2层把所有份数都试一遍，看能到的地方连成什么。第21层，路的方向也是几只企鹅这样拼出来的。</span></div>
+    <div><b>Ax = b</b><span>第1层拿这面墙一步一步消，把 x 解出来，不用试。</span></div>
+    <div><b>等于没开的开法</b><span>第 7 步那条线，第3层叫它“核”：一块矩阵压没了哪些方向，全看它。</span></div>
+    <div><b>到不了的星</b><span>第5层问：到不了，那最近能停在哪儿？答案是一个影子。</span></div>
+    <div><b>石台上的图</b><span>一边是旋钮，一边是旋钮拧出来的样子。第17层在石台上立墙，第21层一只企鹅就是一堵。</span></div>
+  </div>
+</div>
+</div>
+<div class="wrong">
+  <h2>容易想错的地方</h2>
+  <div class="g">
+    <div><b>三个方程、三个未知数，不等于正好一个解</b>第 5、6、7 步都是三个对三个：一个正好一个解，一个没有，一个数不完。要看几支箭头是不是躺在一张平面里。</div>
+    <div><b>没有解，不是算错了</b>那颗星真的到不了。机器学习里多半是这样，这时候改问“最近能到哪儿”。</div>
+    <div><b>石台不是地图</b>天上一个点，是船停在哪儿；石台上一个点，是各开几份。同样写着 (2, 1)，一个是往右 2、往前 1，一个是一号 2 份、二号 1 份。</div>
+    <div><b>箭头挪个地方画，还是同一支</b>它只说往哪边、走多远，不说从哪儿出发。所以能把第二支搬到第一支的尖上去接。</div>
+  </div>
+</div>
+<div class="names">
+  <h2>书上叫什么</h2>
+  <table>
+    <thead><tr><th>这一页说的</th><th>书上叫</th><th>英文</th></tr></thead>
+    <tbody>
+      <tr><td>一列数，一支箭头</td><td>向量</td><td>vector</td></tr>
+      <tr><td>单独一个数，开几份</td><td>标量</td><td>scalar</td></tr>
+      <tr><td>各开几份，一段接一段</td><td>线性组合</td><td>linear combination</td></tr>
+      <tr><td>每个方向都要凑对</td><td>线性方程组</td><td>system of linear equations</td></tr>
+      <tr><td>凑得对的一种开法</td><td>解</td><td>solution</td></tr>
+      <tr><td>箭头并排站成的方块墙</td><td>系数矩阵</td><td>coefficient matrix</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="route">
+  <h2>整条路线</h2>
+  <p>照着《机器学习的数学基础》（Deisenroth、Faisal、Ong）的章节往下走。带硬币的那几节，在《从一枚硬币到概率图》里讲过，点开直接到那一步。讲法、画面、例子和代码是重新写的。</p>
+  <div class="crs" id="route"></div>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/skills@nnviz--v1.1.0/plugins/nnviz/skills/nnviz-teaching-style/assets/nnviz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/skills@mvworld--v2.0.0/plugins/mvworld/skills/mvworld-env-style/assets/mvworld/mvworld.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/skills@pleintoon--v1.1.0/plugins/pleintoon/skills/pleintoon-render-style/assets/pleintoon/pleintoon.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/wuliubao/coin-to-graph@655a2299c12aaeda599edd32feac415671906a13/pgviz/pgviz.js"></script>
+<script src="vecviz/vecviz.js"></script>
+<script src="vecviz/route.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z),N=VV.num,vec=VV.vec,hex=VV.hex,COL=VV.COL,ROW=VV.ROW,clamp=PG.clamp,TALL=PG.tall(),T=v=>N(v).replace('−','-');
+
+/* ---------- 算（和 ref/layer0.py 逐行对应） ---------- */
+const A1=[2,1,0],A2=[-1,1,1],GOOD=[0,1,2],DEP=[1,2,1];               // 一号、二号、有用的三号、白给的三号
+const STARS=[[3,4,3],[3,3,1]],OFF=[1,-2,3],NUL=[-1,-1,1];            // OFF：和三支箭头都垂直；NUL：等于没开的开法
+const census=(seed,m=1e4)=>{const r=NV.rng(seed),c={one:0,none:0,many:0};for(let i=0;i<m;i++){const q=[...Array(6)].map(()=>Math.floor(r()*7)-3);c[VV.sols([[q[0],q[1]],[q[2],q[3]]],[q[4],q[5]]).k]++}return [c.one,c.none,c.many]};      // 随便编 m 个两行两列的方程组
+const nearest=(V,b)=>{const c=VV.cross(V.map(r=>r[0]),V.map(r=>r[1])),k=VV.dot(c,b)/VV.dot(c,c),p=VV.add(b,c,-k);return PG.lin([[V[0][0],V[0][1]],[V[2][0],V[2][1]]],[p[0],p[2]])};      // 平面上离星星最近的地方，一号二号各几份
+const wave=(v,t)=>v[0]*Math.sin(t)+v[1]*Math.sin(2*t);               // 几份低音，加几份高音
+
+/* ---------- 现在的场景 ---------- */
+const DEF={rows:3,cols:3,a:[A1,A2],third:'good',b:[3,4,3],star:true,v:[2,1],order:[0,1,2],t:0,mode:'',pts:1,seed:1,read:'col',k:-1};
+const cfg=Object.assign({},DEF);let R=[0,0,0];                       // R：正在显示的配方，各开几份
+const arr=j=>j<2?cfg.a[j]:cfg.third==='good'?GOOD:DEP,flat=()=>cfg.rows===2,z0=v=>flat()?[v[0],v[1],0]:v;
+const mat=()=>[...Array(cfg.rows)].map((_,i)=>[...Array(cfg.cols)].map((_,j)=>arr(j)[i])),rhs=()=>cfg.b.slice(0,cfg.rows),use=()=>R.slice(0,cfg.cols);
+const now=()=>VV.combine(mat(),use()),miss=()=>VV.add(rhs(),now(),-1),gap=()=>VV.norm(miss()),sol=()=>VV.sols(mat(),rhs());
+const goal=()=>{const s=sol();if(s.k!=='none')return [...s.x,0,0].slice(0,3);if(cfg.rows===3)return [...nearest(mat(),rhs()),0];const a=arr(0).slice(0,2);return [VV.dot(a,rhs())/VV.dot(a,a),0,0]};      // 帮我算：有解就去，没解就去最近的地方
+const HOW={one:'正好一个',none:'没有',many:'无穷多个'};
+
+/* ---------- 写式子 ---------- */
+const lhs=r=>{let t='';r.forEach((v,j)=>{if(Math.abs(v)<1e-9)return;const a=Math.abs(v),k=Math.abs(a-1)<1e-9?'':T(a)+'\\,';t+=`${v<0?(t?' - ':'-'):t?' + ':''}${k}x_${j+1}`});return t||'0'};
+const eq=i=>`\\textcolor{${hex(ROW[i])}}{${lhs(mat()[i])} = ${T(rhs()[i])}}`,eqs=()=>mat().map((_,i)=>eq(i));
+const col=(v,c)=>`${c?`\\textcolor{${hex(c)}}{`:''}\\begin{bmatrix}${v.map(T).join('\\\\')}\\end{bmatrix}${c?'}':''}`,lv=v=>`\\textcolor{#00F2A9}{${T(v)}}`;
+const combo=()=>use().map((k,j)=>`${j?(k<0?'-':'+'):k<0?'-':''}${lv(Math.abs(k))}${col(arr(j).slice(0,cfg.rows),COL[j])}`).join('')+'='+col(now());
+const short=(m,b)=>Math.abs(m)<.005?'对了':`${m>0?'还差':'多了'} ${b?`<b>${N(Math.abs(m))}</b>`:N(Math.abs(m))}`,fair=()=>({say:mat().map((_,i)=>VV.DIR[i]+short(miss()[i],1)).join('，')});
+
+/* ---------- 步骤 ---------- */
+const B={},E={},S_=()=>X.S,rad=a=>a*Math.PI/180,dir=(az,el)=>PG.dir(Math.sin(rad(az))*Math.cos(rad(el)),Math.sin(rad(el)),Math.cos(rad(az))*Math.cos(rad(el))),YAW=-105,AZ6=TALL?-22:-30;      // 镜头从哪边看：左右几度、上下几度；石台转 −105 度时三张平面都看得清
+const SKY=['sky','ship'],SKY3=['sky','sky3','ship'];
+const STEPS=[
+{t:'全程总览',on:[...SKY3,'star','cube'],cfg:{},x:[2,1,1],code:['fn','V','go'],az:-8,el:31,
+ cam:()=>PG.fit(S_(),[B.air,B.cube],dir(-8,31)),play:()=>legs([2,1,1]),
+ d:'小飞船有三个推进器，绿的、紫的、黄的，一开就朝自己那个方向走。绿的开几份，接上紫的几份，再接上黄的几份，就停在一个地方。反过来问：星星在那儿，各开几份才停得上去？石台上，一个点就是一种开法。三张平面，一张管往右，一张管往前，一张管往上，三张交在一点，那就是答案：2 份、1 份、1 份。',
+ f:()=>['x_1 a_1 + x_2 a_2 + x_3 a_3 = b',combo()],
+ fw:'整本书都在跟一列一列的数打交道。第1层不靠试，一步一步把份数解出来；第2层问，这几支箭头是不是哪儿都到得了。'},
+{t:'一支箭头，三种看法',on:['one','vw','wave'],cfg:{rows:2,cols:2,star:false},x:[0,0,0],code:['v'],own:'one',
+ cam:()=>PG.fit(S_(),[B.vw,B.one,B.wave],dir(0,36)),
+ d:'写代码的人看见一列数：2 和 1。画图的人看见一支箭头：往右 2，往前 1。听声音的人听见一段波：2 份低音，加 1 份高音。三个说的是同一样东西。拖箭头的尖，三边一起变。能相加，能放大缩小，出来的还是同一类东西，数学里就都叫向量；单独一个数，叫标量。',
+ f:()=>[`v = ${col(cfg.v)}\\qquad 2v = ${col(cfg.v.map(q=>2*q))}`,{say:`声音 = <b>${N(cfg.v[0])}</b> × 低音 + <b>${N(cfg.v[1])}</b> × 高音`}],
+ fw:'第4层，一只企鹅也是一支箭头，四个尺寸就是四个数。第9层，一张照片也是。'},
+{t:'能做的只有两件事',on:[...SKY,'ghost'],cfg:{rows:2,cols:2,star:false},x:[1,2,0],code:['fn','V','go'],own:'two',
+ cam:()=>PG.fit(S_(),[B.gnd],dir(1,46)),play:()=>legs([1,2,0]),
+ d:'一号推进器开 1 份，船往右 2、往前 1；二号开 1 份，往左 1、往前 1。能做的只有两件事：多开几份，把箭头拉长、缩短、倒过来；还有一段接一段。1 份一号，接上 2 份二号，往右往左正好抵掉，停在 (0, 3)。先开哪个都一样，两条路围成一个平行四边形。这就叫线性组合。',
+ f:()=>[combo()],
+ fw:'第21层，从几百只企鹅里修出来的那条路，也是几支箭头这样拼出来的。'},
+{t:'倒过来问',on:[...SKY,'ghost','star','miss'],cfg:{rows:2,cols:2,b:[3,3,0]},x:[1,0,0],code:['fn','V','b','miss'],own:'solve',
+ cam:()=>PG.fit(S_(),[B.gnd],dir(1,46)),
+ d:'这回反着来。星星在 (3, 3)，两个推进器各开几份，才停得上去？往右的数要凑成 3，往前的数也要凑成 3，这就是两个方程；两个份数都不知道，就是两个未知数。合起来叫线性方程组。拖滑块试试，红棍子是还差多少。试不出来，点“帮我算”。',
+ f:()=>[...eqs(),fair()],
+ fw:'靠试，两个推进器还行，二十个就没指望了。第1层有不用试的办法。'},
+{t:'换个看法：一行一条线',on:[...SKY,'star','lw','board'],cfg:{rows:2,cols:2,b:[3,3,0]},x:[2,1,0],code:['V','b','row'],own:'lines',
+ az:TALL?-20:-34,cam:()=>PG.fit(S_(),[B.gnd,B.board],dir(TALL?-20:-34,38)),play:()=>walk([[1,-1,0],[2.6,2.2,0],[2,1,0],[2.7,.3,0],[1,2,0],[2,1,0]],{v:1.7,wait:.9,from:[1,-1,0]}),
+ d:'把所有的开法铺成一张图：横着是一号开几份，往里是二号开几份，图上一个点，就是一种开法。往右凑对了的，排成蓝线；往前凑对了的，排成粉线。让绿球沿着蓝线走，天上的船就贴着“往右 3”那堵光墙滑。两条线交在一点，两个数就都对了：2 份、1 份。一列一列看，是接箭头；一行一行看，是找交点。算的是同一件事。',
+ f:()=>[...eqs(),fair()],
+ fw:'石台上不是天上，是所有的开法：一边是旋钮，一边是旋钮拧出来的样子。后面每一层都有这两边。'},
+{t:'飞起来：三张平面',on:[...SKY3,'star','miss','cube'],cfg:{},x:[2,1,1],code:['fn','V','b','go','solve'],own:'three',az:-8,el:31,
+ cam:()=>PG.fit(S_(),[B.air,B.cube],dir(-8,31)),play:()=>legs([2,1,1]),
+ d:'贴着地飞，只有往右、往前两个数。飞起来，多一个往上，就多一个方程；再添一个三号推进器，就多一个未知数。三个未知数，石台上的图就成了立体的，一个方程是一张平面。两张平面交成一条线，第三张再切一刀，剩下一个点：(2, 1, 1)。照这个开，正好停在 (3, 4, 3)。四个、四百个未知数就画不出来了，道理一样。',
+ f:()=>[...eqs(),fair()],
+ fw:'每个方程切掉一维，切到最后剩一个点，才正好一个解。切着切着白切一刀，会怎么样？看下两步。'},
+{t:'没有解',on:[...SKY3,'star','miss','sheet','cube'],cfg:{third:'dep'},x:[17/7,15/7,0],code:['V','b','no'],own:'none',az:AZ6,
+ cam:()=>E.look?PG.fit(S_(),[B.cube],dir(AZ6,35.3)):PG.fit(S_(),[B.air,B.cube],dir(AZ6,25)),play:()=>{walk([[2,1,0],[17/7,15/7,0]],{v:1.4,wait:.8,from:[1,0,0]});X.at(()=>{if(X.is(6))seeAlong(true)},5.2)},
+ d:'把三号换一个：往右 1、往前 2、往上 1。这回怎么开也到不了。它正好是一号加二号，开它，等于那两个各开一份，没带来新东西。三支箭头全躺在一张平面里，星星飘在外头，最近也差 1.07。石台上，三张平面两两相交，围成一个三棱柱，中间是空的，没有一个点同时在三张上。这就叫没有解。',
+ f:()=>[...eqs(),{say:`最近能停在 <b>${vec(VV.combine(mat(),[...nearest(mat(),rhs()),0]))}</b>`}],
+ proof:()=>{const k=[OFF[0]*1,OFF[1],OFF[2]],V=mat(),c=j=>V.map(r=>r[j]);return {title:'为什么真的到不了',rows:[
+  {t:`n\\cdot a_1 = 0,\\ \\ n\\cdot a_2 = 0`,s:`挑一个方向 n = ${vec(k)}，它和一号、二号都垂直`,l:[VV.dot(k,c(0)),VV.dot(k,c(1))],r:[0,0]},
+  {t:'n\\cdot a_3 = n\\cdot(a_1 + a_2) = 0',s:'三号是前两支加起来，所以也垂直',l:VV.dot(k,c(2)),r:VV.dot(k,VV.add(c(0),c(1)))},
+  {t:'n\\cdot(x_1a_1 + x_2a_2 + x_3a_3) = 0',s:'不管各开几份，停的地方在 n 这个方向上都是 0。现在这样开：',l:VV.dot(k,now()),r:0},
+  {t:'n\\cdot b = 4 \\neq 0',s:'星星在 n 这个方向上是 4，凑不出来',l:VV.dot(k,rhs()),r:0,ne:1}]}},
+ fw:'第5层不死心：到不了，那就停在最近的地方。红棍子和那张平面正好垂直，第5层就从这儿开始。'},
+{t:'数不完的解',on:[...SKY3,'star','miss','sheet','cube'],cfg:{third:'dep',b:[3,3,1]},x:[2,1,0],code:['V','b','null'],own:'many',az:-14,
+ cam:()=>PG.fit(S_(),[B.air,B.cube],dir(-14,31),{r:.075}),play:()=>{walk([[2,1,0],[0,-1,2],[3,2,-1],[2,1,0]],{v:1.7,wait:.9,from:[2,1,0]})},
+ d:'还是这三支箭头，把星星挪进那张平面，放在 (3, 3, 1)。2 份、1 份、0 份能到，1 份、0 份、1 份也能到。三张平面交成了一条线，线上每一个点都是答案，有无穷多个。让绿球沿着线走：三号多开 1 份，一号、二号就各少开 1 份，正好抵掉。箭头一直在变，船一动不动。',
+ f:()=>[...eqs(),`x = ${col([2,1,0])} + t${col(NUL)}`],
+ proof:()=>{const V=mat(),x0=[2,1,0],t=R[2],x=VV.add(x0,NUL,t);return {title:'为什么 t 是几都行',rows:[
+  {t:'A x_0 = b',s:'x₀ 是 2 份、1 份、0 份，已经是一个答案',l:VV.combine(V,x0),r:rhs()},
+  {t:'A n = 0',s:`n = ${vec(NUL)}：三号开 1 份，一号、二号各倒着开 1 份，回到原地，等于没开`,l:VV.combine(V,NUL),r:[0,0,0]},
+  {t:'A(x_0 + t\\,n) = A x_0 + t\\,A n',s:`先加起来再开，和分开各开再接，停在一处。现在 t = ${N(t)}`,l:VV.combine(V,x),r:VV.add(VV.combine(V,x0),VV.combine(V,NUL),t)},
+  {t:'A x_0 + t\\,A n = b + t\\cdot 0 = b',s:'后一半永远是 0，所以 t 是几都停在星星上',l:VV.add(VV.combine(V,x0),VV.combine(V,NUL),t),r:rhs()}]}},
+ fw:'第1层会把这无穷多个写成一句话：一个解，加上任意多份“等于没开”。第18层从里面挑出最省油的那一个。'},
+{t:'写成一行',on:[...SKY3,'star','wa','w0','w1','w2','wx','wb'],cfg:{},x:[2,1,1],code:['fn','V','b','one'],own:'read',
+ cam:()=>PG.fit(S_(),[B.air,B.mat],dir(-2,22)),play:()=>reading('col'),
+ d:'把三支箭头并排立起来，就是一面 3 行 3 列的方块墙，叫矩阵，记成 A。各开几份是一列数 x，星星是一列数 b，整个方程组就写成一行：A x = b。一列一列读，x 是每支箭头走几份，前面接箭头就是这么读的；一行一行读，这一行和 x 对应相乘，再加起来，凑出星星的一个数，前面找交点就是这么读的。',
+ f:()=>[`${'\\begin{bmatrix}'+mat().map(r=>r.map((v,j)=>`\\textcolor{${hex(COL[j])}}{${T(v)}}`).join('&')).join('\\\\')+'\\end{bmatrix}'}${col([2,1,1])}=${col(rhs())}`,{say:cfg.read==='col'?(cfg.k<0?'一列一列读：每支箭头各走几份，接起来':`${VV.NTH[cfg.k]}箭头，走 <b>${N([2,1,1][cfg.k])}</b> 份`):cfg.k<0?'一行一行读：对应相乘，再加起来':`${VV.DIR[cfg.k]}：${mat()[cfg.k].map((v,j)=>`${v<0?`(${N(v)})`:N(v)} × ${N([2,1,1][j])}`).join(' + ')} = <b>${N(rhs()[cfg.k])}</b>`}],
+ coin:[['layer1-line.html#s3','第1层第 3 步：342 只企鹅，342 个方程，只有两个未知数，怎么解']],
+ fw:'第1层拿着这面墙一步一步消，把 x 解出来。'}
+];
+const EXPS={
+two:{t:'有没有正好两个解的',no:1,step:7,on:[...SKY3,'star','cube','pts'],cfg:{third:'dep',b:[3,3,1],pts:1},x:[2,1,0],code:()=>['census'],own:'half',inset:'cnt',az:-10,
+ cam:()=>PG.fit(S_(),[B.air,B.cube],dir(-10,32),{r:.075,l:.03,t:TALL?.25:.1}),play:()=>halves(3),
+ d:'石台上那条线，先挑两头两个解：(3, 2, −1) 和 (0, −1, 2)。取它俩正中间，照着开，也到。再取中间的中间，还是到。两个解之间塞得进无穷多个，所以不会有“正好两个”。左上角是随便编的一万个两行两列的方程组：正好一个解的最多，没有解的有一些，数不完的少一点，正好两个的，一个也没有。',
+ f:()=>['A x = b,\\ \\ A y = b','A\\tfrac{x+y}{2} = \\tfrac{b+b}{2} = b',{say:`现在标出来的 <b>${2**cfg.pts+1}</b> 个点，个个都停在星星上`}],
+ fw:'解的个数只有三种：一个也没有、正好一个、无穷多个。第1层把墙消到底，一眼就看得出是哪一种。'},
+rows:{t:'方程多一个，少一个',no:2,step:5,on:()=>cfg.mode==='less'?[...SKY,'star','miss','cube']:[...SKY3,'star','miss','board'],cfg:{mode:'more',cols:2,b:[3,3,2]},x:[2,1,0],code:()=>['V','b','lst'],own:'rows',az:-8,
+ cam:()=>cfg.mode==='less'?PG.fit(S_(),[B.gnd,B.cube],dir(-8,33)):PG.fit(S_(),[B.air,B.board],dir(-8,33),{r:.08}),
+ d:()=>cfg.mode==='less'?'三个推进器，贴着地飞：往右、往前两个方程，却有三个未知数。石台上只有两张平面，交成一条线，线上每一点都是答案。未知数比方程多，剩下的那点自由，就是多出来的答案。':'两个推进器，去够天上的星：往右、往前、往上三个方程，只有两个未知数。石台上三条线，多半凑不到一点，就没有解。只有星星恰好落在两支箭头撑起来的那张平面上，高度正好是 1，三条线才碰到一起。',
+ f:()=>eqs(),
+ coin:[['layer1-line.html#s2','第1层第 2 步：20 只企鹅要一条线全穿过去，做不到，就挑差得最少的']],
+ fw:()=>cfg.mode==='less'?'方程不够用的时候，第18层再加一条要求，比如“最省油”，把答案定成一个。':'机器学习里多半是方程多：几百只企鹅，两三个旋钮。一个解也没有，就改找最接近的，第5层讲。'},
+near:{t:'差一点点就平行',no:3,step:4,on:[...SKY,'ghost','star','board'],cfg:{rows:2,cols:2,a:[[1,1,0],[1,1.01,0]],b:[2,2.01,0],mode:'near'},x:[1,1,0],code:()=>['V','b','solve'],own:'near',
+ cam:()=>PG.fit(S_(),[B.near,B.board],dir(0,42)),
+ d:'两支箭头几乎指着同一边：(1, 1) 和 (1, 1.01)。星星在 (2, 2.01)，各开 1 份就到。把星星往前挪 0.01，天上根本看不出来，配方却从 1 份、1 份跳到 0 份、2 份。石台上两条线几乎叠在一起，稍微一碰，交点就跑出去老远。要是星星的位置是量出来的，带着一点误差，解出来的份数就不能信了。',
+ f:()=>[...eqs(),`x_1 = ${lv(R[0])},\\quad x_2 = ${lv(R[1])}`,{say:`星星挪了 <b>${N(cfg.b[1]-2.01,3)}</b>，配方挪了 <b>${N(Math.hypot(R[0]-1,R[1]-1),2)}</b>`}],
+ fw:'第6层的行列式看不出这种毛病，第9层的奇异值看得出：一个方向拉得长，一个方向几乎压扁。'}
+};
+
+/* ---------- 代码面板 ---------- */
+const py=v=>String(+v.toFixed(6)),pv=a=>`[${a.map(py).join(', ')}]`,cm=a=>'# → '+a.map(v=>N(v)).join(', ');
+function code(){
+  const L=[],add=(k,c,m,v)=>L.push([c,m,v,k]),st=X.exp||X.cur,V=mat(),b=rhs(),x=use();
+  add('imp','import numpy as np');add('imp','');
+  if(st===1){
+    add('v',`v = np.array(${pv(cfg.v)})`,'# 一列数：往右几、往前几');add('v','print(2 * v, v + np.array([-1, 1]))',`# → ${vec(cfg.v.map(q=>2*q))} ${vec(VV.add(cfg.v,[-1,1]))}`,1);
+    add('v','t = np.linspace(0, 2 * np.pi, 9)');add('v','print(np.round(v[0] * np.sin(t) + v[1] * np.sin(2 * t), 1))','# → '+[...Array(9)].map((_,i)=>N(wave(cfg.v,i*Math.PI/4),1)).join(' '),1);return L;
+  }
+  add('fn','def combine(V, x):','# V 的每一列是一支箭头，x 是各走几份');add('fn','    return sum(k * v for k, v in zip(x, V.T))');add('imp','');
+  const w=V[0].map((_,j)=>Math.max(...V.map(r=>py(r[j]).length)));
+  V.forEach((r,i)=>add('V',`${i?'              ':'V = np.array(['}[${r.map((v,j)=>py(v).padStart(w[j])).join(', ')}]${i===V.length-1?'])':','}`,'# '+VV.DIR[i]));
+  if(cfg.star)add('b',`b = np.array(${pv(b)})`,'# 星星');
+  add('go',`x = np.array(${pv(x)})`,'# 各开几份');add('go','print(combine(V, x))',cm(now()),1);
+  if(cfg.star&&st===3)add('miss','print(b - combine(V, x))',`# 还差 → ${miss().map(v=>N(v)).join(', ')}`,1);
+  if(st===4){add('row','print(V[0] @ x, b[0])',`# 往右 → ${N(now()[0])}, ${N(b[0])}`,1);add('row','print(V[1] @ x, b[1])',`# 往前 → ${N(now()[1])}, ${N(b[1])}`,1)}
+  const s=sol();
+  if(s.k==='one'&&V.length===V[0].length&&(st===3||st===4||st===5||st==='near'||st===8))add('solve','print(np.linalg.solve(V, b))',cm(s.x)+'，第1层拆开它',1);
+  if(st===6){add('no',`n = np.array(${pv(OFF)})`,'# 和三支箭头都垂直');add('no','print(n @ V, n @ b)',`# → ${vec(VV.DIR.map((_,j)=>VV.dot(OFF,V.map(r=>r[j]))))} ${N(VV.dot(OFF,b))}：凑不出来`,1)}
+  if(st===7){add('null',`n = np.array(${pv(NUL)})`,'# 等于没开的开法');add('null','print(V @ n)',cm(VV.combine(V,NUL)),1);add('null','print(V @ ([2, 1, 0] + 100 * n))',cm(VV.combine(V,VV.add([2,1,0],NUL,100)))+'，开 100 份也一样',1)}
+  if(st===8){add('one','A = V');add('one','print(A @ x)',cm(now())+'，@ 就是这么乘的',1);add('one','print([A[i] @ x for i in range(3)])',cm(now())+'，一行一行算也一样',1)}
+  if(st==='rows')add('lst','print(np.linalg.matrix_rank(V), np.linalg.matrix_rank(np.column_stack([V, b])))',`# → ${s.k==='none'?'2, 3：不一样，没有解':'2, 2：一样，有解'}`,1);
+  if(st==='two'){const c=census(cfg.seed);
+    add('imp','');add('census','rng, n = np.random.default_rng(0), [0, 0, 0]','# 随便编一万个方程组');add('census','for _ in range(10000):');add('census','    A, c = rng.integers(-3, 4, (2, 2)), rng.integers(-3, 4, 2)');
+    add('census','    r = np.linalg.matrix_rank(A)');add('census','    s = np.linalg.matrix_rank(np.column_stack([A, c]))');add('census','    n[1 if s > r else 0 if r == 2 else 2] += 1');add('census','print(n)',`# 一个、没有、无穷多，页面上抽到的是 ${c.map(v=>PG.th(v)).join('、')}，大致一样`)}
+  return L;
+}
+const two=()=>({n:0});
+
+/* ---------- 讲解面板里的按钮 ---------- */
+const bt=(k,t,p)=>`<button type="button"${p?' class="pri"':''} data-do="${k}">${t}</button>`,sg=(l,a,q,c)=>`<div class="seg" role="group" aria-label="${l}"><span>${l}</span>${a.map(([v,t])=>`<button type="button" data-${q}="${v}" class="${v===c?'on':''}">${t}</button>`).join('')}</div>`;
+const own={
+  one:()=>`<div class="btns">${bt('hear','听一听',1)}${bt('swap','换一支')}</div>`,
+  two:()=>sg('先开',[['0','一号'],['1','二号']],'first',String(cfg.order[0]))+`<div class="btns">${bt('fly','飞一趟',1)}</div>`,
+  solve:()=>`<div class="btns">${bt('solve','帮我算',1)}${bt('back','重新试')}</div>`,
+  lines:()=>`<div class="btns">${bt('blue','沿着蓝线走')}${bt('pink','沿着粉线走')}${bt('solve','去交点',1)}</div>`,
+  three:()=>`<div class="btns">${bt('fly','从头飞一趟',1)}</div>`,
+  none:()=>`<div class="btns">${bt('along',E.look?'转回来':'顺着棱看过去',1)}${bt('solve','去最近的地方')}</div>`,
+  many:()=>`<label class="row" for="oT"><span>三号几份</span><input type="range" id="oT" min="-1" max="2" step="0.05"><output id="oTv"></output></label>`,
+  read:()=>sg('怎么读',[['col','一列一列'],['row','一行一行']],'read',cfg.read)+`<div class="btns">${bt('reread','再读一遍')}</div>`,
+  half:()=>`<div class="btns">${bt('half','再取中间',1)}${bt('unhalf','重来')}${bt('census','再编一万个')}</div>`,
+  rows:()=>sg('方程',[['more','多一个'],['less','少一个']],'mode',cfg.mode)+(cfg.mode==='more'?sg('星星多高',[['0','0'],['1','1'],['2','2'],['3','3']],'high',String(cfg.b[2])):''),
+  near:()=>`<label class="row" for="oN"><span>星星往前</span><input type="range" id="oN" min="2" max="2.02" step="0.001"><output id="oNv"></output></label>`
+};
+
+/* ---------- 读数和控件 ---------- */
+function status(){
+  if(X.is(1))return `一列数 ${vec(cfg.v)}，箭头长 ${N(VV.norm(cfg.v))}。`;
+  const x=use(),how=x.map((k,j)=>`${N(k,1)} 份${VV.NTH[j]}`).join('，'),k=sol().k,m=miss(),ok=gap()<.02;
+  if(!cfg.star)return `<b>停在 ${vec(now(),1)}。</b>${how}。`;
+  if(k==='none'&&flat())return '<b>怎么开也到不了。</b>两支箭头在一条线上，星星不在那条线上。';
+  if(k==='none')return `<b>怎么开也到不了。</b>${cfg.cols===3?'三支箭头躺在一张平面里':'两支箭头撑起来的平面'}，星星离它还有 ${N(Math.abs(VV.dot(OFF,cfg.b))/VV.norm(OFF))}。`;
+  if(ok)return `<b>停上去了。</b>${how}${k==='many'?'。换一种开法也行，答案有无穷多个。':'，换别的份数都不行。'}`;
+  return `<b>还没到。</b>${m.map((v,i)=>VV.DIR[i]+short(v)).join('，')}。`;
+}
+function ui(){
+  const s=X.sc(),one=X.is(1),star=cfg.star&&!one,k=star?sol().k:'',P=now();
+  $('#rP').textContent=one?vec(cfg.v):vec(P,1);$('#uS').textContent=one?'箭头多长':'星星在';$('#rS').textContent=one?N(VV.norm(cfg.v)):star?vec(rhs(),cfg.mode==='near'?3:1):'—';$('#rD').textContent=star?N(gap()):'—';$('#rN').textContent=star?HOW[k]:'—';
+  [0,1,2].forEach(j=>{const e=$('#s'+j),off=one||j>=cfg.cols||X.is(8)||X.is('near');e.disabled=off;if(document.activeElement!==e||E.w)e.value=off&&j>=cfg.cols?0:R[j];$('#v'+j).textContent=off&&j>=cfg.cols?'—':N(R[j],1)});
+  const t3=cfg.rows===3&&cfg.cols===3&&!X.is(8);$$('[data-third]').forEach(b=>{b.disabled=!t3||!!X.exp;b.classList.toggle('on',cfg.cols===3&&cfg.rows===3&&b.dataset.third===cfg.third)});$$('[data-star]').forEach(b=>{b.disabled=!t3||!!X.exp;b.classList.toggle('on',t3&&VV.norm(VV.add(cfg.b,STARS[b.dataset.star],-1))<1e-9)});
+  $('#bSolve').disabled=!star||X.is(8);$('#bFly').disabled=one;
+  $('#status').innerHTML=status();VV.proof($('#proof'),s.proof?s.proof():null);VV.coin($('#coin'),s.coin);
+  sync();queueMicrotask(sync);
+}
+function sync(){
+  const a=$('#oT'),n=$('#oN');if(a){if(document.activeElement!==a||E.w)a.value=R[2];$('#oTv').textContent=N(R[2],2)}if(n){if(document.activeElement!==n)n.value=cfg.b[1];$('#oNv').textContent=N(cfg.b[1],3)}
+}
+function inset(k,sv,tx){
+  const c=census(cfg.seed),W=[c[0],0,c[1],c[2]],nm=['一个','正好两个','没有','无穷多'],cl=['#00F2A9','#FB7185','#94A3B8','#FBBF24'];
+  PG.chart(sv,{h:TALL?92:104,x:[0,4],y:[0,1e4],l:8,r:8,t:14,bars:W.map((v,i)=>({x0:i+.16,x1:i+.84,y:Math.max(v,40),c:cl[i],o:.9})),xt:nm.map((t,i)=>[i+.5,t])});
+  const H=+sv.getAttribute('viewBox').split(' ')[3],w=+sv.getAttribute('viewBox').split(' ')[2];sv.insertAdjacentHTML('beforeend',W.map((v,i)=>`<text x="${(8+(w-16)*(i+.5)/4).toFixed(1)}" y="${(H-17-(H-31)*v/1e4-4).toFixed(1)}" text-anchor="middle" fill="#E2E8F0">${PG.th(v)}</text>`).join(''));
+  tx.innerHTML=TALL?'编 <b>10,000</b> 个，各有几个解':'随便编 <b>10,000</b> 个方程组，各有几个解';
+}
+
+/* ---------- 3D ---------- */
+const DY=.07,RD=0xFB7185,SX=TALL?0:-3.6,SZ=TALL?-5:0,GX=TALL?0:3.95,GZ=TALL?4.2:0,U=TALL?1.02:.8,SL=[-2,-2,0],SH=[4,5,4];
+const LOB=[-1,-1],HIB=[4,4],LO=[-1,-1,-1],HI=[3,3,3];                 // 石台上：平的那张、立体的那只，画到哪儿
+function build(){
+  MV.theme('dusk');const S=NV.stage($('#stage'),{floor:-7,maxParticles:200});MV.view(S,'raised',{fov:30});S.grid.visible=false;
+  // 天上
+  const F=E.sky=VV.space(S,{group:'sky',u:U,lo:SL,hi:SH,mid:[SX,2*U,SZ]});VV.floor(S,F,{more:2});E.axes=VV.axes(S,F);
+  E.up=PG.bars(S,{group:'sky3',n:1,size:.028});E.up.set(0,F.at([0,0,0]),F.at([0,0,4.3]),ROW[2]);E.up.end(1);S.label(`<b style="color:${hex(ROW[2])}">往上</b>`,F.at([0,0,4.75]),{group:'sky3'});for(let q=1;q<=4;q++)S.label(String(q),F.at([-.32,0,q]),{group:'sky3',cls:'sm',minPPU:26});
+  E.drop=PG.bars(S,{group:'sky3',n:12,size:.016,color:0x5F7FA8,opacity:.7});
+  E.path=VV.arrows(S,{group:'ship',n:3});E.alt=PG.bars(S,{group:'ghost',n:48,size:.03,opacity:.75});E.gh=VV.arrows(S,{group:'ghost',n:2,r:.05,opacity:.42});E.gt=[0,1].map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.34,10,8),new THREE.MeshBasicMaterial({visible:false}));S.add('ghost',m);return m});
+  E.ship=VV.ship(S,{group:'ship',size:.92});E.pt=S.label('',[0,0,0],{group:'ship',cls:'pt'});
+  E.star=VV.star(S,{group:'star'});E.sl=S.label('',[0,0,0],{group:'star',cls:'st'});
+  E.red=PG.bars(S,{group:'miss',n:1,size:.05,color:RD});E.rl=S.label('',[0,0,0],{group:'miss',cls:'bad'});
+  E.lw=VV.planes(S,{group:'lw',frame:F,n:2,lo:[-2,-1.4,0],hi:[4.6,5,1.7],opacity:.15});E.lwl=[0,1].map(i=>S.label('',[0,0,0],{group:'lw'}));
+  E.sheet=VV.planes(S,{group:'sheet',frame:F,n:1,lo:[-1,-1,-.6],hi:[4.6,5.2,3.9],opacity:.15});E.net=PG.bars(S,{group:'sheet',n:60,size:.012,color:0x9FD0FF,opacity:.4});
+  // 第 1 步：前面一支箭头，后面左边一列数，右边一段波
+  const f=E.f1=VV.space(S,{group:'one',u:TALL?1.15:1.32,lo:[-1,-1,0],hi:[4,3,0],mid:TALL?[0,0,3.2]:[.1,0,2.5]});VV.floor(S,f,{more:2});VV.axes(S,f,{size:.034});
+  E.one=VV.arrows(S,{group:'one',n:1,r:.1});E.leg=PG.bars(S,{group:'one',n:2,size:.07});E.tip=new THREE.Mesh(new THREE.SphereGeometry(.5,12,8),new THREE.MeshBasicMaterial({visible:false}));S.add('one',E.tip);E.ol=[0,1,2].map(i=>S.label('',[0,0,0],{group:'one',cls:i<2?'mid':''}));
+  const wx=TALL?-3.5:-4.9,wy=TALL?2.2:2.5,wz=TALL?-3:-2.4,wc=1.3;E.vw=NV.wall(S,{id:'vw',x:0,y:0,rows:2,cols:1,cell:wc,scale:4,depth:[.3,.8]});E.vw.mesh.position.set(wx,wy,wz);E.vn=[0,1].map(r=>S.label('',[wx,wy+(r?-.5:.5)*wc,wz+.95],{group:'vw',cls:'big'}));
+  VV.DIR.slice(0,2).forEach((t,r)=>S.label(`<b style="color:${hex(ROW[r])}">${t}</b>`,[wx-wc*.95,wy+(r?-.5:.5)*wc,wz+.2],{group:'vw'}));S.label('<b>一列数</b>',[wx,wy+wc*1.38,wz+.2],{group:'vw'});
+  const Wv=E.wv={x:TALL?1.6:2.7,y:wy,z:wz,w:TALL?5.4:7.2,h:TALL?2.9:3.2},bd=MV.boxMesh(Wv.w+.36,Wv.h+.36,.16,MV.mat('body'),Wv.x,Wv.y,Wv.z-.16),fc=MV.boxMesh(Wv.w,Wv.h,.05,new THREE.MeshLambertMaterial({color:0x0E1830}),Wv.x,Wv.y,Wv.z-.07);S.add('wave',bd,fc);
+  E.wl=PG.bars(S,{group:'wave',n:1,size:.014,color:0x3B5478});E.wl.set(0,V3(Wv.x-Wv.w/2,Wv.y,Wv.z),V3(Wv.x+Wv.w/2,Wv.y,Wv.z));E.wl.end(1);E.wb=PG.bars(S,{group:'wave',n:3*96,size:.03});S.label('<b>一段声音</b>',[Wv.x,Wv.y+Wv.h/2+.5,Wv.z],{group:'wave'});E.wt=[0,1].map(i=>S.label('',[0,0,0],{group:'wave'}));
+  // 石台上：平的
+  const Tb=E.T=PG.table(S,{group:'board',x:GX,y:0,z:GZ,w:5.8,d:5.8,ax:{name:'一号几份',unit:'份',lo:LOB[0],hi:HIB[0],step:1},az:{name:'二号几份',unit:'份',lo:LOB[1],hi:HIB[1],step:1,pad:TALL?0:.05}});
+  E.ln=PG.bars(S,{group:'board',n:3,size:.08});E.lg=PG.bars(S,{group:'board',n:2,size:.045});E.ll=[0,1,2].map(()=>S.label('',[0,-99,0],{group:'board',cls:'eq'}));
+  const bm=()=>new THREE.MeshLambertMaterial({color:0x00F2A9,emissive:0x00F2A9,emissiveIntensity:.5});E.dot=new THREE.Mesh(new THREE.SphereGeometry(.17,22,16),bm());S.add('board',E.dot);E.dh=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),new THREE.MeshBasicMaterial({visible:false}));S.add('board',E.dh);E.dl=S.label('',[0,0,0],{group:'board',cls:'pt'});E.tb=VV.turn(S,V3(GX,0,GZ)).adopt('board');
+  // 石台上：立体的
+  const cu=TALL?1.12:1.16,C=E.C=VV.space(S,{group:'cube',u:cu,lo:LO,hi:HI,yaw:rad(YAW),mid:[GX,TALL?-2.6:cu*2+.1,GZ]});
+  const bs=new THREE.Group(),cm=C.at([1,1,1]),lw=cu*4;[['top',lw*1.04,.12,-.08],['body',lw*.98,.42,-.34],['foot',lw*.8,.3,-.7]].forEach(([m,w,h,y])=>bs.add(MV.boxMesh(w,h,w,MV.mat(m),0,y,0)));bs.position.set(cm.x,C.at(LO).y,cm.z);bs.rotation.y=C.yaw;S.add('cube',bs);
+  VV.crate(S,C,{names:['一号几份','二号几份','三号几份'],minPPU:20,edge:[[null,-1,-1],[3,null,-1],[-1,3,null]],off:[[0,-.3,0],[.3,0,0],[0,.28,0]],far:2.9,at:[null,null,[-1.55,2.1]]});
+  E.pl=VV.planes(S,{group:'cube',frame:C,n:3,opacity:.22});E.pn=[0,1,2].map(i=>S.label('',[0,-99,0],{group:'cube',cls:'eq',minPPU:TALL?0:0}));
+  E.ball=new THREE.Mesh(new THREE.SphereGeometry(.15,22,16),bm());E.ball.renderOrder=9;S.add('cube',E.ball);E.bl=S.label('',[0,0,0],{group:'cube',cls:'pt'});E.cl=PG.bars(S,{group:'cube',n:3,size:.045});
+  const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(9),3));E.tri=new THREE.Mesh(tg,new THREE.MeshBasicMaterial({color:0xFB7185,transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false}));E.tri.frustumCulled=false;E.tri.renderOrder=8;S.add('cube',E.tri);E.tl=PG.bars(S,{group:'cube',n:3,size:.03,color:0xFB7185});E.tn=S.label('',[0,-99,0],{group:'cube',cls:'bad'});
+  E.many=PG.balls(S,{group:'pts',n:129,r:.12,color:0x00F2A9});E.turn=VV.turn(S,cm).adopt('cube','pts');
+  // 写成一行：三支箭头各是一列
+  const mc=TALL?.98:1.14,mx=TALL?-2.7:1.75,my=TALL?-2.2:2.4,cx=[0,1,2,3.6,5.2].map(k=>mx+k*mc),W=E.W=['w0','w1','w2','wx','wb'].map((id,i)=>NV.wall(S,{id,x:cx[i],y:my,rows:3,cols:1,cell:mc,scale:5.6,depth:[.16,.62],cascade:.05}));
+  E.wn=W.map((w,i)=>[0,1,2].map(r=>S.label('',[w.x,w.py(r),.78],{group:w.id,cls:'mid'})));E.wh=[0,1,2].map(i=>S.label(`<b style="color:${hex(COL[i])}">${VV.NTH[i]}</b>`,[cx[i],my+mc*1.85,.3],{group:'wa'}));
+  S.label('<b>x</b>',[cx[3],my+mc*1.85,.3],{group:'wa'});S.label('<b>b</b>',[cx[4],my+mc*1.85,.3],{group:'wa'});S.label('=',[(cx[3]+cx[4])/2,my,.3],{group:'wa',cls:'big'});VV.DIR.forEach((t,r)=>S.label(`<b style="color:${hex(ROW[r])}">${t}</b>`,[cx[0]-mc*(TALL?.98:1.05),my+(1-r)*mc,.3],{group:'wa'}));E.sum=S.label('',[(cx[0]+cx[4])/2,my-mc*2.05,.3],{group:'wa',cls:'eq'});E.ax=PG.bars(S,{group:'wa',n:1,size:.1});
+  // 取景用的外框
+  const q=(lo,hi)=>F.box(lo,hi);Object.assign(B,{gnd:q([-1.6,-1.1,0],[TALL?5.1:4.3,4.6,1.1]),air:q([-1.1,-.8,0],[4,4.5,4.4]),near:q([-1.1,-1,0],[3.6,3.6,1]),one:f.box([-1.3,-1.2,0],[4.3,3,0]),board:Tb.box,cube:PG.b3(cm.x-lw*.66,cm.x+lw*.66+.2,cm.y-lw*.5-.75,cm.y+lw*.5+.2,cm.z-lw*.5,cm.z+lw*.5),vw:PG.b3(wx-1.7,wx+.8,wy-1.4,wy+2,wz,wz+.8),wave:PG.b3(Wv.x-Wv.w/2-.2,Wv.x+Wv.w/2+.3,Wv.y-Wv.h/2-.3,Wv.y+Wv.h/2+.8,wz-.2,wz+.2),mat:PG.b3(cx[0]-mc*1.6,cx[4]+mc*.7,my-mc*2.4,my+mc*2.2,0,.7)});
+  S.box('all',{x:0,y:TALL?-2:1.5,w:TALL?12:18,h:TALL?16:9});NV.stars(S,{count:2400,opacity:.9});
+  E.M=[A1,A2,GOOD].map(v=>v.slice());E.s=[3,4,3];E.P=null;S.onFrame(frame);
+  S.hover(hover);E.drag=drag(S);return S;
+}
+
+/* 一直往该去的样子挪：箭头换了、星星挪了，画面慢慢跟过去 */
+const wantM=()=>[0,1,2].map(j=>z0(arr(j))),wantS=()=>z0(cfg.b);
+function settle(dt){
+  let mv=false;const k=NV.RM||E.snap?1:Math.min(1,dt*6),go=(a,b)=>{const d=Math.max(...a.map((v,i)=>Math.abs(b[i]-v)));if(d<1e-12)return b.slice();mv=true;return d<.002||k===1?b.slice():VV.lerp(a,b,k)};
+  E.M=wantM().map((w,j)=>go(E.M[j],w));E.s=go(E.s,wantS());E.snap=false;return mv;
+}
+function frame(t,dt){
+  if(!X.S)return;let mv=settle(dt);const w=E.w;
+  if(w&&t>=w.s){
+    const z=t-w.s;let k=1;while(k<w.P.length-1&&z>=w.at[k+1])k++;const v=clamp((z-w.at[k])/w.dur[k],0,1),e=v<.5?2*v*v:1-(-2*v+2)**2/2,A=w.P[k-1],C=w.P[k],d=VV.add(C,A,-1),u=z>=w.end?1:0,go=v>0&&v<1;R=VV.lerp(A,C,e);mv=true;
+    const g=[0,1,2].reduce((s,j)=>VV.add(s,E.M[j],j<cfg.cols?d[j]:0),[0,0,0]);let j=0;d.forEach((v,i)=>{if(Math.abs(v)>Math.abs(d[j]))j=i});
+    if(VV.norm(g)>.01&&go)E.ship.fire(j,E.sky.dir(...g),1);else E.ship.fire(-1);
+    if(w.on)w.on(k-1);
+    if(u>=1){R=w.P[w.P.length-1].slice();E.w=null;E.ship.fire(-1);if(w.then)w.then();X.refresh(true)}else if(t-(E.lu||0)>.07){E.lu=t;ui();X.formulas()}
+  }
+  if(mv||E.dirty){E.dirty=false;paint()}
+  const rt=E.rt=(E.rt||V3()).setFromMatrixColumn(X.S.camera.matrixWorld,0);
+  if(E.pa){if(flat())E.pt.p.copy(E.pa).add(V3(0,0,.72));else E.pt.p.copy(E.pa).addScaledVector(rt,1.02).add(V3(0,.2,0))}
+  if(E.ra)E.rl.p.copy(E.ra).addScaledVector(rt,flat()?.62*E.rs:-.95).add(V3(0,flat()?.05:.2,0));
+}
+/* 画：全部跟着 R（各开几份）、E.M（三支箭头）、E.s（星星）走 */
+function paint(){
+  const S=X.S,F=E.sky,M=E.M,s=E.s,n=cfg.cols,vis=g=>S.group(g).vis,od=cfg.order.filter(j=>j<n),P=[[0,0,0]];
+  od.forEach((j,k)=>{const a=P[k],b=VV.add(a,M[j],R[j]);P.push(b);E.path.set(k,F.at(a,DY),F.at(b,DY),COL[j],{units:R[j]})});E.path.end(n);
+  const p=P[n],at=F.at(p,DY);E.ship.set(at);const d=VV.norm(VV.add(s,p,-1)),ok=cfg.star&&d<.02;E.pt.el.textContent=X.is(8)&&cfg.read==='row'||TALL&&!flat()&&cfg.star&&!ok&&!E.w?'':vec(p.slice(0,cfg.rows),1);
+  E.star.got=ok?1:0;E.star.set(F.at(s,DY));E.sl.el.textContent=ok?'':`星星 ${vec(s.slice(0,cfg.rows),cfg.mode==='near'?2:1)}`;E.sl.p.copy(F.at(s,DY+.98));E.pa=F.at(p,DY);
+  // 垂线：离地多高
+  if(vis('sky3')){let k=0;P.forEach((q,i)=>{if(i&&q[2]>.03)E.drop.set(k++,F.at(q,DY),F.at([q[0],q[1],0]))});const c=(v,r)=>{for(let i=0;i<2;i++)E.drop.set(k++,F.at([v[0]-(i?0:r),v[1]-(i?r:0),0],.01),F.at([v[0]+(i?0:r),v[1]+(i?r:0),0],.01))};c(p,.16);if(cfg.star&&!ok){E.drop.set(k++,F.at(s,DY),F.at([s[0],s[1],0]));c(s,.16)}E.drop.end(k)}
+  if(vis('ghost')){
+    [0,1].forEach(j=>E.gh.set(j,F.at([0,0,0],DY*.6),F.at(M[j],DY*.6),COL[j]));E.gh.end(2);E.gt.forEach((m,j)=>m.position.copy(E.gh.tip[j]));let k=0;
+    if(X.is(2)&&!E.w){const a=[od[1],od[0]],q=VV.add([0,0,0],M[a[0]],R[a[0]]),da=(u,v,c)=>{const L=Math.hypot(...VV.add(v,u,-1)),m=Math.min(22,Math.max(1,Math.round(L*3)));for(let i=0;i<m;i++)E.alt.set(k++,F.at(VV.lerp(u,v,(i+.2)/m),DY),F.at(VV.lerp(u,v,(i+.7)/m),DY),c)};da([0,0,0],q,COL[a[0]]);da(q,p,COL[a[1]])}E.alt.end(k);
+  }
+  if(vis('miss')){const a=F.at(p,DY+.02),b=F.at(s,DY+.02);if(d>.02){E.red.set(0,a,b);E.red.end(1);E.ra=a.clone().lerp(b,flat()?.55:.62);E.rs=b.x<a.x?-1:1;E.rl.el.textContent=`还差 ${N(d)}`}else{E.red.end(0);E.rl.el.textContent=''}}
+  if(vis('lw')){[0,1].forEach(i=>{const hit=Math.abs(p[i]-s[i])<.03,nv=[0,0,0];nv[i]=1;E.lw.set(i,nv,s[i],ROW[i],{k:hit?1.9:.8});E.lwl[i].el.innerHTML=`<b style="color:${hex(ROW[i])}">${VV.DIR[i]} ${N(s[i])}</b>`});E.lw.end(2);E.lwl[0].p.copy(F.at([s[0],-1.35,2.05]));E.lwl[1].p.copy(F.at([-1.5,s[1],2.05]))}
+  if(vis('sheet')){E.sheet.set(0,OFF,0,0x9FD0FF).end(1);let k=0;const lo=E.sheet.lo,hi=E.sheet.hi;for(let i=-8;i<=8;i++)[[A1,A2],[A2,A1]].forEach(([u,v])=>{const q=VV.slab(u.map(c=>c*i),v,lo,hi);if(q&&k<60)E.net.set(k++,F.at(q[0]),F.at(q[1]))});E.net.end(k)}
+  if(vis('one'))paintOne();if(vis('board'))paintBoard();if(vis('cube'))paintCube();if(vis('wa'))paintWall();
+}
+function paintOne(){
+  const F=E.f1,v=cfg.v,o=F.at([0,0,0],DY),t=F.at([v[0],v[1],0],DY);E.one.set(0,o,t,0xF0F9FF).end(1);E.tip.position.copy(t);E.leg.set(0,F.at([0,0,0],.03),F.at([v[0],0,0],.03),ROW[0]);E.leg.set(1,F.at([v[0],0,0],.03),F.at([v[0],v[1],0],.03),ROW[1]);E.leg.end(2);
+  E.ol[0].el.innerHTML=`<b style="color:${hex(ROW[0])}">${N(v[0])}</b>`;E.ol[0].p.copy(F.at([v[0]/2,(v[1]<0?.36:-.36),0],.1));E.ol[1].el.innerHTML=`<b style="color:${hex(ROW[1])}">${N(v[1])}</b>`;E.ol[1].p.copy(F.at([v[0]+.3*(v[0]<0?-1:1),v[1]/2,0],.1));E.ol[2].el.innerHTML='<b>一支箭头</b>';E.ol[2].p.copy(F.at([v[0],v[1],0],.5));E.ol[2].p.x+=.5;
+  E.vw.set(v);E.vn.forEach((l,i)=>l.el.textContent=N(v[i]));
+  const W=E.wv,m=96,A=W.h/2/4.1,X_=i=>W.x-W.w/2+W.w*i/m,Y=q=>W.y+clamp(q*A,-W.h/2,W.h/2),f=[t=>v[0]*Math.sin(t),t=>v[1]*Math.sin(2*t),t=>wave(v,t)];let k=0;
+  f.forEach((g,c)=>{for(let i=0;i<m;i++){const a=g(2*Math.PI*i/m),b=g(2*Math.PI*(i+1)/m);E.wb.set(k++,V3(X_(i),Y(a),W.z+.02+c*.02),V3(X_(i+1),Y(b),W.z+.02+c*.02),c<2?ROW[c]:0xF0F9FF,c<2?.028:.062)}});E.wb.end(k);
+  E.wt[0].el.innerHTML=`<b style="color:${hex(ROW[0])}">${N(v[0])} 份低音</b>`;E.wt[1].el.innerHTML=`<b style="color:${hex(ROW[1])}">${N(v[1])} 份高音</b>`;E.wt.forEach((l,i)=>l.p.set(W.x+W.w*(i?.1:-.3),W.y+W.h/2-.32,W.z+.1));
+}
+function paintBoard(){
+  const Tb=E.T,V=mat(),b=rhs();let k=0;
+  const tn=E.tb,near=cfg.mode==='near',far=V3(0,-99,0),moved=X.is(4)&&(b[0]!==3||b[1]!==3),SP=near?[[-.12,.72,0,0],[2.5,-.2,1.2,-.35]]:[[2.55,3.7,1.02,0],[3.3,-.3,.42,-.62],[4,rhs()[2]||0,1.05,0]];      // 每条线的名字放哪儿：配方里的位置，再挪一点
+  V.forEach((r,i)=>{const q=VV.line2(r,b[i],LOB,HIB),l=E.ll[i];if(!q){tn.put(l,far);return}const on=Math.abs(VV.dot(r,use())-b[i])<.03;E.ln.set(k++,Tb.at(q[0][0],q[0][1],.06+i*.004),Tb.at(q[1][0],q[1][1],.06+i*.004),ROW[i],on?.115:.06);
+    l.el.innerHTML=`<span style="color:${hex(ROW[i])}">${VV.DIR[i]}凑成 ${N(b[i],near?3:1)}</span>`;const c=moved,g=c?VV.lerp(q[0],q[1],i?.86:.14):SP[i];tn.put(l,Tb.at(g[0],g[1],.12).add(c?V3(.35,.25,i?-.35:.35):V3(SP[i][2],0,SP[i][3])))});
+  for(let i=V.length;i<3;i++)tn.put(E.ll[i],far);
+  E.ln.end(k);const x=R[0],y=R[1],p=Tb.at(clamp(x,-1.3,4.3),clamp(y,-1.3,4.3),.19);E.dot.position.copy(p).sub(tn.c);E.dh.position.copy(p).sub(tn.c);E.dl.el.textContent=vec([x,y],near?2:1);tn.put(E.dl,p.clone().add(V3(.1,.42,0)));
+  E.lg.set(0,Tb.at(0,0,.05),Tb.at(clamp(x,-1,4),0,.05),COL[0]);E.lg.set(1,Tb.at(clamp(x,-1,4),0,.05),Tb.at(clamp(x,-1,4),clamp(y,-1,4),.05),COL[1]);E.lg.end(2);
+}
+function paintCube(){
+  const C=E.C,V=mat(),b=rhs(),W=V.map((r,i)=>[...r,b[i]]);if(!E.P||E.P.length!==W.length)E.P=W;
+  W.forEach((r,i)=>E.pl.set(i,r.slice(0,3),r[3],ROW[i],{k:Math.abs(VV.dot(V[i],use())-b[i])<.03?1.25:.8}));E.pl.end(W.length);
+  const sm=E.pl.seams(W.length>2?[[0,1],[0,2],[1,2]]:[[0,1]]);
+  // 三棱柱：横着切一刀，露出中间那个空的三角形
+  const hol=W.length>2&&cfg.star&&sol().k==='none'&&sm.length===3?section(sm):null,ta=E.tri.geometry.attributes.position;
+  if(hol){const q=hol.map(v=>C.at(v));q.forEach((v,i)=>{ta.setXYZ(i,v.x,v.y,v.z);E.tl.set(i,v,q[(i+1)%3])});E.tl.end(3);E.tn.el.textContent=E.look?'中间是空的':'';const g=q[0].clone().add(q[1]).add(q[2]).multiplyScalar(1/3);E.turn.put(E.tn,g.add(V3(0,-.62,0)))}else{for(let i=0;i<3;i++)ta.setXYZ(i,0,-99,0);E.tl.end(0);E.turn.put(E.tn,V3(0,-99,0))}ta.needsUpdate=true;
+  const tn=E.turn;E.pn.forEach((l,i)=>{const v=i<W.length&&E.pl.spot(i);if(!v){tn.put(l,V3(0,-99,0));return}const w=VV.add(v,[1,1,1],-1),g=VV.add(v,w,.09);if(v[0]<-.6&&v[1]>2.6){g[0]+=w[0]*.4;g[1]+=w[1]*.4}tn.put(l,C.at(g,.12));l.el.innerHTML=`<span style="color:${hex(ROW[i])}">${VV.DIR[i]}凑成 ${N(b[i])}</span>`});
+  const x=[0,1,2].map(j=>clamp(R[j],-1.25,3.25)),p=C.at(x);E.ball.position.copy(p).sub(tn.c);tn.put(E.bl,p.clone().add(V3(0,.36,0)));E.bl.el.textContent=E.look?'':vec(use(),1);
+  const o=[0,0,0],a=[x[0],0,0],c=[x[0],x[1],0];E.cl.set(0,C.at(o),C.at(a),COL[0]);E.cl.set(1,C.at(a),C.at(c),COL[1]);E.cl.set(2,C.at(c),p,COL[2]);E.cl.end(3);
+  if(X.S.group('pts').vis){const m=2**cfg.pts;for(let i=0;i<=m;i++)E.many.set(i,C.at(VV.lerp([3,2,-1],[0,-1,2],i/m)),i===0||i===m?0xF0F9FF:0x00F2A9,i===0||i===m?1.15:cfg.pts>4?.62:.85);E.many.end(m+1)}
+}
+// 三条互相平行的棱，找一个横截面把三条都切到：返回三个交点
+function section(sm){
+  const d=VV.add(sm[0][1],sm[0][0],-1),h=v=>VV.dot(v,d),r=sm.map(([a,b])=>[Math.min(h(a),h(b)),Math.max(h(a),h(b))]),c=(Math.max(...r.map(q=>q[0]))+Math.min(...r.map(q=>q[1])))/2;
+  return sm.map(([a,b])=>VV.lerp(a,b,clamp((c-h(a))/(h(b)-h(a)),0,1)));
+}
+function paintWall(){
+  const V=mat(),x=[2,1,1],b=rhs(),k=cfg.k,row=cfg.read==='row';E.W.forEach((w,i)=>{const v=i<3?V.map(r=>r[i]):i===3?x:b;w.data.some((q,r)=>q!==v[r])&&w.set(v);const f=k<0?null:row?(i===3?null:k):i<3?(i===k?null:-1):i===3?k:null;if(w.focusRow!==f)w.focus(f);E.wn[i].forEach((l,r)=>{l.el.textContent=N(v[r]);const dim=f!==null&&f!==r;l.el.style.opacity=dim?.28:1})});
+  E.wh.forEach((l,i)=>l.el.style.opacity=k>=0&&!row&&k!==i?.35:1);E.sum.el.innerHTML=k<0?'':row?`<span style="color:${hex(ROW[k])}">${VV.DIR[k]}</span>　${V[k].map((v,j)=>`${v<0?`(${N(v)})`:N(v)}×${N(x[j])}`).join(' + ')} = ${N(b[k])}`:`<span style="color:${hex(COL[k])}">${VV.NTH[k]}箭头，走 ${N(x[k])} 份</span>`;
+  const F=E.sky;if(row&&k>=0){const q=[0,0,0];q[k]=b[k];E.ax.set(0,F.at([0,0,0],.02),F.at(q,.02),ROW[k]);E.ax.end(1)}else E.ax.end(0);
+}
+
+/* ---------- 飞：配方沿着几个点走，船、箭头、绿球全跟着 ---------- */
+function walk(pts,o={}){
+  const last=pts[pts.length-1];if(o.from)R=o.from.slice();if(NV.RM||!X.S){R=last.slice();E.w=null;E.dirty=true;if(o.then)o.then();X.refresh(true);return}
+  const P=[R.slice(),...pts.map(p=>p.slice())].filter((p,i,q)=>!i||VV.norm(VV.add(p,q[i-1],-1))>1e-6);if(P.length<2){R=last.slice();E.w=null;E.dirty=true;X.refresh(true);return}
+  const at=[0,0],dur=[0];for(let i=1;i<P.length;i++){dur[i]=clamp(VV.norm(VV.add(P[i],P[i-1],-1))/(o.v||1.2),.6,6);at[i+1]=at[i]+dur[i]+(o.rest===undefined?.16:o.rest)}      // 一段一段走，走完一段歇一下
+  E.w={P,at,dur,end:at[P.length-1]+dur[P.length-1],s:NV.clock()+(o.wait||0),on:o.on,then:o.then};E.dirty=true;X.refresh(true);
+}
+const legs=(x,o={})=>{const od=cfg.order.filter(j=>j<cfg.cols),P=[],q=[0,0,0];od.forEach(j=>{if(Math.abs(x[j])>1e-9){q[j]=x[j];P.push(q.slice())}});walk(P.length?P:[[0,0,0]],Object.assign({from:[0,0,0],wait:.7,v:1.15,rest:.28},o))};
+const stop=()=>{E.w=null;if(E.ship)E.ship.fire(-1)};
+function seeAlong(on){E.look=on;X.refresh(true);if(!X.S)return;E.turn.to(rad(AZ6+(on?150:0)));X.S.fly(X.sc().cam(),1.6)}      // 石台转过去，三张平面都立起来，成了三条线
+function reading(m){                                                  // 一列一列：船跟着一段一段飞；一行一行：每一行凑出一个数
+  cfg.read=m;cfg.k=-1;if(NV.RM||!X.S){R=[2,1,1];cfg.k=NV.RM?0:-1;E.dirty=true;X.refresh(true);return}
+  if(m==='col')legs([2,1,1],{v:.95,wait:.5,rest:.5,on:k=>{if(cfg.k!==k){cfg.k=k;E.dirty=true}},then:()=>X.at(()=>{cfg.k=-1;E.dirty=true;X.refresh(true)},.9)});
+  else{stop();R=[2,1,1];[0,1,2,-1].forEach((k,i)=>X.at(()=>{cfg.k=k;E.dirty=true;X.refresh(true)},.35+i*2.1));E.dirty=true;X.refresh(true)}
+}
+function halves(m){                                                   // 两个解中间，再取中间
+  cfg.pts=1;walk([[1.5,.5,.5]],{from:[3,2,-1],v:1.6,wait:.7});for(let i=2;i<=m;i++)X.at(()=>{cfg.pts=i;E.dirty=true;X.refresh(true)},1.8+i*.9);
+}
+let AC=null;
+function hear(){                                                      // 几份低音、几份高音，就按这个比例响一声
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime,g=AC.createGain(),sum=Math.abs(cfg.v[0])+Math.abs(cfg.v[1])||1;g.connect(AC.destination);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.32,t+.05);g.gain.setValueAtTime(.32,t+1.3);g.gain.linearRampToValueAtTime(0,t+1.7);[220,440].forEach((f,i)=>{const o=AC.createOscillator(),q=AC.createGain();o.frequency.value=f;q.gain.value=cfg.v[i]/sum;o.connect(q);q.connect(g);o.start(t);o.stop(t+1.75)})}catch(_){}
+}
+
+/* ---------- 拖：星星、箭头的尖、石台上的绿球 ---------- */
+function drag(S){
+  const half=(v,s=2)=>Math.round(v*s)/s;
+  return PG.drag(S,{
+    pick:e=>{
+      if(S.visible('one')&&S.pick(e,[E.tip]))return {k:'v'};
+      if(S.visible('board')&&S.pick(e,[E.dh])&&cfg.mode!=='near')return {k:'dot'};
+      if(S.visible('star')&&!X.is(8)&&!X.exp&&S.pick(e,[E.star.hit]))return {k:'star'};
+      if(S.visible('ghost')&&!X.exp){const h=S.pick(e,E.gt);if(h)return {k:'tip',j:E.gt.indexOf(h.object)}}
+      return null},
+    start:()=>{X.clear();stop()},
+    move:(h,e)=>{
+      if(h.k==='dot'){const p=PG.hit(S,e,E.T.y+.19);if(!p)return;const q=E.T.inv(E.tb.back(p));R=[half(q[0],10),half(q[1],10),0]}
+      else{const Q=h.k==='v'?E.f1:E.sky,y=Q.at(h.k==='star'?E.s:[0,0,0],DY).y,p=PG.hit(S,e,y+(h.k==='star'?.3:0));if(!p)return;const q=Q.inv(p),a=clamp(half(q[0]),-3,6),b=clamp(half(q[1]),-2,6);
+        if(h.k==='star')cfg.b=[a,b,cfg.b[2]];else if(!a&&!b)return;else if(h.k==='v')cfg.v=[clamp(a,-1,4),clamp(b,-1,3)];else cfg.a=cfg.a.map((v,j)=>j===h.j?[a,b,0]:v)}
+      E.snap=true;E.dirty=true;X.refresh()},
+    end:()=>X.refresh(true)});
+}
+function hover(e){
+  const S=X.S;if(E.drag&&E.drag.on)return null;
+  if(S.visible('board')&&S.pick(e,[E.dh]))return {html:`一号 ${N(R[0],1)} 份，二号 ${N(R[1],1)} 份${cfg.mode==='near'?'':'<br>能拖'}`};
+  if(S.visible('star')&&S.pick(e,[E.star.hit]))return {html:`星星在 ${vec(rhs(),cfg.mode==='near'?3:1)}${X.exp||X.is(8)?'':'<br>能拖'}`};
+  if(S.visible('wa')){const h=S.pick(e,E.W.map(w=>w.mesh));if(h){const i=E.W.findIndex(w=>w.mesh===h.object),r=h.instanceId;return {html:i<3?`${VV.NTH[i]}箭头开 1 份<br>${VV.DIR[r]} <b>${N(mat()[r][i])}</b>`:i===3?`${VV.NTH[r]}开 <b>${N([2,1,1][r])}</b> 份`:`星星${VV.DIR[r]} <b>${N(rhs()[r])}</b>`}}}
+  return null;
+}
+
+/* ---------- 换场景 ---------- */
+function enter(s,{anim,intro}){
+  stop();Object.assign(cfg,DEF,s.cfg);E.look=null;E.P=null;const mv=anim&&!NV.RM&&!!X.S;R=mv&&s.play?[0,0,0]:s.x.slice();if(X.S&&!mv)E.snap=true;E.go=mv&&s.play?(intro?1:.0):-1;E.dirty=true;if(E.axes)E.axes.side(cfg.rows===3?1:-1);if(E.turn){E.turn.to(rad(s.az||0),!mv);E.tb.to(rad((s.az||0)*.7),!mv)}
+}
+const draw=()=>{E.dirty=true;if(X.S)paint()};
+const G=['sky','sky3','ship','ghost','star','miss','lw','sheet','one','vw','wave','board','cube','pts','wa','w0','w1','w2','wx','wb'];
+const X=PG.lesson({n:0,steps:STEPS,exps:EXPS,groups:G,base:['sky'],delay:g=>({star:.15,cube:.2,board:.2,wave:.3,vw:.2,w0:.2,w1:.35,w2:.5,wx:.7,wb:.85})[g]||0,build,enter,draw,ui,code,two,own,inset,dwell:15,after:(s,{anim})=>{if(E.go>=0){E.go=-1;s.play()}else if(X.is(6)&&!anim){}},stop:()=>stop()});
+X.start();
+
+/* ---------- 控件 ---------- */
+const halt=()=>{X.clear();stop()},again=()=>{E.dirty=true;X.refresh(true)};
+[0,1,2].forEach(j=>$('#s'+j).addEventListener('input',e=>{halt();R[j]=+e.target.value;E.dirty=true;X.refresh()}));
+const solve=()=>{halt();walk([goal()],{v:2})},fly=()=>{halt();legs(cfg.star?goal():R,{wait:.15})};
+$('#bSolve').addEventListener('click',solve);$('#bFly').addEventListener('click',fly);
+$$('[data-third]').forEach(b=>b.addEventListener('click',()=>{halt();cfg.third=b.dataset.third;again();if(X.S)X.S.show('sheet',cfg.third==='dep')}));
+$$('[data-star]').forEach(b=>b.addEventListener('click',()=>{halt();cfg.b=STARS[b.dataset.star].slice();again()}));
+const VS=[[2,1],[1,3],[-1,2],[3,-1],[0,2]];
+const DO={hear,swap:()=>{const i=VS.findIndex(v=>v[0]===cfg.v[0]&&v[1]===cfg.v[1]);cfg.v=VS[(i+1)%VS.length].slice();again()},fly,solve,back:()=>{halt();walk([[0,0,0]],{v:3})},
+  blue:()=>{halt();walk([[1,-1,0],[3,3,0]],{v:1.6})},pink:()=>{halt();walk([[3,0,0],[1,2,0]],{v:1.6})},along:()=>{X.clear();seeAlong(!E.look)},reread:()=>{halt();reading(cfg.read)},
+  half:()=>{halt();cfg.pts=Math.min(7,cfg.pts+1);const m=2**cfg.pts,i=2*Math.floor(m/4)+1;walk([VV.lerp([3,2,-1],[0,-1,2],i/m)],{v:2.4})},unhalf:()=>{halt();halves(3)},census:()=>{cfg.seed++;again()}};
+$('#own').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.do)DO[d.do]();else if(d.first){halt();cfg.order=d.first==='0'?[0,1,2]:[1,0,2];legs([1,2,0],{wait:.15})}else if(d.read){halt();reading(d.read)}
+  else if(d.high){halt();cfg.b=[3,3,+d.high];again()}
+  else if(d.mode){halt();Object.assign(cfg,d.mode==='less'?{mode:'less',rows:2,cols:3,third:'good',b:[3,4,0]}:{mode:'more',rows:3,cols:2,b:[3,3,2]});R=d.mode==='less'?[2,1,1]:[2,1,0];E.snap=true;again();if(X.S){const on=X.sc().on();G.forEach(g=>{if(X.S.group(g).vis!==on.includes(g))X.S.show(g,on.includes(g))});X.S.fly(X.sc().cam());E.dirty=true}}});
+$('#own').addEventListener('input',e=>{const v=+e.target.value;if(e.target.id==='oT'){halt();R=VV.add([2,1,0],NUL,v);E.dirty=true;X.refresh()}else if(e.target.id==='oN'){halt();cfg.b=[2,v,0];R=[...PG.lin(mat(),rhs()),0].map(q=>+q.toFixed(9));E.snap=true;E.dirty=true;X.refresh()}});
+window.VM0={cfg,E,X,census,wave,nearest,A1,A2,GOOD,DEP,get R(){return R},set R(v){R=v;again()},mat,rhs,now,sol,goal,get code(){return $('#code').dataset.src}};   // 方便在控制台里做实验
+}
+</script>
+</body>
+</html>

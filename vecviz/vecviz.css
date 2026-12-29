@@ -1,0 +1,71 @@
+/* vecviz.css — 「从一支箭头到支持向量机」各页共用的样式，加在 nnviz.css、pgviz.css 后面 */
+:root{--a1:#00F2A9;--a2:#A78BFA;--a3:#FBBF24;--r1:#60A5FA;--r2:#F472B6;--r3:#A3E635;--gold:#F6C453}
+header .bk{margin-top:10px;font-size:15px;color:var(--mute)}
+header .bk b{color:var(--ink);font-weight:600}
+.key i.r{border-radius:50%}
+
+/* 一枚小硬币：凡是有它的，点开都是硬币课 */
+.cn{display:inline-block;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 36% 32%,#FFE9A8,#F6C453 55%,#B7791F);box-shadow:inset 0 0 0 1.5px rgba(120,72,10,.55);vertical-align:-2px;margin-right:6px}
+.coin{border:1px solid rgba(246,196,83,.34);background:rgba(246,196,83,.07);border-radius:8px;padding:10px 14px;margin:0 0 14px}
+.coin b{display:block;font-size:14px;font-weight:600;color:var(--gold)}
+.coin a{display:block;padding:7px 0;font-size:15px;line-height:1.5;color:var(--ink);text-decoration:underline;text-decoration-color:rgba(246,196,83,.6);text-underline-offset:3px}
+.coin a:hover{color:var(--gold)}
+
+/* 推导板：平时收着 */
+.proof{margin:0 0 14px}
+.proof details{border:1px solid var(--bd);border-radius:8px;background:rgba(6,10,20,.5)}
+.proof summary{display:flex;gap:10px;align-items:center;min-height:44px;padding:8px 14px;cursor:pointer;list-style:none;font-size:15px;color:var(--mute)}
+.proof summary::-webkit-details-marker{display:none}
+.proof summary::after{content:"";margin-left:auto;flex:none;width:8px;height:8px;border:solid var(--mute);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+.proof details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.proof summary b{color:var(--acc);font-weight:600;white-space:nowrap}
+.proof summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:8px}
+.proof ol{list-style:none;counter-reset:p;margin:0;padding:0 14px 6px}
+.proof li{counter-increment:p;position:relative;padding:10px 0 10px 24px;border-top:1px solid var(--bd)}
+.proof li::before{content:counter(p);position:absolute;left:0;top:13px;font:800 16px/1 "Sofia Sans Condensed",sans-serif;color:#64748B}
+.proof .tx{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.proof .tx math{font-size:15px}
+.proof p{margin:3px 0 0;font-size:14px;color:var(--mute)}
+.proof .lr{display:flex;flex-wrap:wrap;gap:2px 14px;font-variant-numeric:tabular-nums}
+.proof .lr b{color:var(--ink);font-weight:600}
+.proof .lr em{font-style:normal;font-weight:600}
+.proof .lr .ok{color:var(--res)}.proof .lr .no{color:var(--neg)}
+
+/* 工具箱条：代码面板顶上，一层一格 */
+.two .tb{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.two .tb>span{font-size:13px;font-weight:600;color:var(--mute)}
+.two .tb>div{display:flex;flex:1 1 300px;gap:3px;max-width:640px}
+.two .tb i{flex:1 1 0;min-width:0;height:24px;display:grid;place-items:center;border-radius:4px;border:1px solid var(--bd);font:600 11px/1 "Instrument Sans",sans-serif;font-style:normal;color:#475569;cursor:default}
+.two .tb i.on{background:#1C2A42;color:#94A3B8}
+.two .tb i.use{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.55);color:#BAE6FD}
+.two .tb i.cur{background:rgba(0,242,169,.16);border-color:var(--acc);color:var(--acc);box-shadow:0 0 10px rgba(0,242,169,.28)}
+.two p{margin:5px 0 0;font-size:14px;color:var(--mute)}
+.two p code{white-space:normal;color:var(--acc)}
+@media(max-width:520px){.two .tb>div{gap:2px;flex-basis:100%}.two .tb i{font-size:9.5px;height:22px;border-radius:3px}}
+
+/* 读数：坐标占的地方多，第一、二格宽一点 */
+@media(min-width:521px){.rd{grid-template-columns:minmax(0,1.5fr) minmax(0,1.25fr) minmax(0,.75fr) minmax(0,1fr)}}
+@media(max-width:760px){.rd output{font-size:22px}}
+
+/* 控制区的滑块：名字带着箭头的颜色 */
+.ctrl .row>span.a1{color:var(--a1)}.ctrl .row>span.a2{color:var(--a2)}.ctrl .row>span.a3{color:var(--a3)}
+.row output button{min-height:0}
+.lb.pt{font-size:13px;font-weight:600;color:var(--ice);font-variant-numeric:tabular-nums}
+.lb.st{font-size:13px;font-weight:600;color:#FFE9A8;font-variant-numeric:tabular-nums}
+.lb.bad{font-size:13px;font-weight:600;color:#FB7185;font-variant-numeric:tabular-nums}
+.lb.eq{font:600 15px/1.2 "Instrument Sans","Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
+
+/* 名字对照表 */
+.names{margin-top:clamp(28px,4vw,48px)}
+.names table{width:100%;border-collapse:collapse;font-size:15px}
+.names th{text-align:left;font-weight:600;font-size:14px;color:var(--mute);padding:8px 12px 8px 0;border-bottom:1px solid var(--bd2)}
+.names td{padding:10px 12px 10px 0;border-bottom:1px solid var(--bd);color:var(--mute);vertical-align:top}
+.names td:nth-child(2){color:var(--ink);font-weight:600;white-space:nowrap}
+@media(max-width:520px){.names td,.names th{padding-right:8px;font-size:14px}}
+
+/* 路线：按章排，去硬币课看的那几节 */
+.crs .cl{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:12px;align-items:center;padding:10px 16px;border:1px dashed rgba(246,196,83,.38);border-radius:10px}
+.crs .cl b{text-align:center}.crs .cl .cn{width:20px;height:20px;margin:0;vertical-align:middle}
+.crs .cl a{display:inline;padding:0;border:0;background:none;color:var(--gold);text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(246,196,83,.5)}
+@media(max-width:520px){.crs .cl{grid-template-columns:3.9em minmax(0,1fr);gap:10px;padding:10px 12px}}
+@media(max-width:600px){.stage .lb.eq{font-size:12px}.stage .lb.pt,.stage .lb.st,.stage .lb.bad{font-size:11px}}
