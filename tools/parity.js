@@ -57,7 +57,20 @@ const JS={
   const e=[3,1],h=[1,2],L=[...F,v=>norm(v,TRI)];O['平行四边形']=L.map(f=>four(f,e,h));O['倒推点积']=O['平行四边形'].map(q=>(q[0]-q[1])/4);
   const r=NV.rng(5),ran=(n,k=6)=>[...Array(n)].map(()=>r()*k-k/2);for(let i=0;i<300;i++){const n=2+Math.floor(r()*4);ran(n);ran(n);r()}for(let i=0;i<300;i++){r();ran(2)}for(let i=0;i<300;i++)ran(15);const c=[0,0,0];for(let i=0;i<1000;i++){const a=ran(2),b=ran(2);F.forEach((f,j)=>{c[j]+=fair(four(f,a,b))})}O['随便抓一千个']=c;
   const D=[2,3,10,100,1000];O['多半几度']=D.map(q=>[q,...middle(q)]);O['真抽三百对']=D.map(q=>{const v=fan(q);return [q,Math.min(...v),Math.max(...v),v.reduce((s,a)=>s+a,0)/300,v.filter(a=>Math.abs(a-90)<10).length]});
-  const via=[-1,3];O['绕过去']=F.map(f=>[f(add(GOAL,HOME,-1)),f(add(via,HOME,-1))+f(add(GOAL,via,-1))]);O['不算绕路']=free(HOME,GOAL);return O}
+  const via=[-1,3];O['绕过去']=F.map(f=>[f(add(GOAL,HOME,-1)),f(add(via,HOME,-1))+f(add(GOAL,via,-1))]);O['不算绕路']=free(HOME,GOAL);return O},
+ 5:()=>{
+  const {A1:a,A2:b,F0:n,PL,PM,GM,STAR:s,half,rhs,best,spot_,onb,SKEW,T2:t,foot,each,WAVE,fdot,signed,share,bent,unbend,B2,QQ,lifted,spin,sun,cast,TOP,part,left,peak,drift,pairs,worst,RAD,DEF}=VM5,{cols,dot,norm,angle,add,combine,mul,sols}=VV,O={},by=(v,k)=>v.map(q=>q*k),I3=[[1,0,0],[0,1,0],[0,0,1]],S=Math.sqrt(14),r12=v=>+v.toFixed(12)+0;
+  const [q1,q2]=onb(DEF.w),[p1,p2]=SKEW;O['点一下']=[[dot(q1,t),dot(q2,t)],sols(cols([q1,q2]),t).x,[norm(q1),norm(q2),dot(q1,q2)]];O['歪的不行']=[[dot(p1,t),dot(p2,t)],sols(cols(SKEW),t).x];O['长短的平方']=[dot(t,t),dot(q1,t)**2+dot(q2,t)**2];
+  const [u,v]=half(s);O['两半']=[u,v,[dot(s,s),dot(u,u),dot(v,v)],[dot(v,a),dot(v,b)]];O['别的星']=[[1,2,1],[0,0,4],[-2,3,2],[1,-2,3]].map(half);
+  const W=Object.values(WAVE).map(q=>q.f),sq=WAVE.square.f;O['两两点一下']=W.map(g=>W.map(h=>fdot(g,h)));O['切成几条']=[4,8,16,32,64].map(m=>[m,fdot(sq,Math.sin,m),fdot(Math.sin,WAVE.sin2.f,m)]);O['方波里有几份']=[1,2,3,4,5,6,7].map(share);O['蓝的和橙的']=[signed(Math.sin,WAVE.sin2.f),signed(sq,Math.sin)];
+  O['停在别处']=[[0,0],[1,1],[2,1],[2,0],[3,2],[1.5,-.5]].map(c=>{const r=add(s,spot_(c),-1);return [...c,norm(r),dot(r,a),dot(r,b)]});O['球和平面碰出一圈']=[4,5].map(r=>[r,RAD(r,S)]);
+  O['方程']=[GM,rhs(s),best(s)];O['投影矩阵']=[PM,combine(PM,s),mul(PM,PM)];O['一条线上的影子']=[foot(a,s),by(a,foot(a,s)),a.map(x=>a.map(y=>x*y/dot(a,a)))];O['同一个影子']=[-1,.5,1].map(k=>combine(PM,add(s,n,k)));
+  O['各照各的']=[each([a,b],s),[foot(a,s),foot(b,s)],each([a,B2],s),[foot(a,s),foot(B2,s)]];const Qt=cols(QQ.Q),c=combine(Qt,s);O['扶正']=[B2,QQ.Q,QQ.R,c,combine(QQ.Q,c)];O['还是那张平面']=[Math.max(...Qt.map(q=>Math.abs(dot(n,q)))),dot(b,a)];O['扶到一半']=[0,.5,1].map(k=>[k,each([a,unbend(k)],s),dot(a,unbend(k))]);
+  O['抬高了照']=[0,1,2,3].map(h=>{const p=lifted(h,s);return [h,p,norm(add(s,p,-1)),dot(n,p)]});O['换个支撑点']=[[0,0,2],[3,0,1],[6,0,0]].map(p=>add(p,combine(PM,add(s,p,-1))));
+  const Z=[[0,1],[1,2],[0,2]].map(q=>spin(3,...q,60)),x=[2,1,2],y=[-1,2,0],go=M=>[combine(M,x),norm(combine(M,x)),angle(combine(M,x),combine(M,y))];O['转一下']=Z.map(M=>[M,...go(M)]);O['没转的时候']=[norm(x),angle(x,y)];const V=spin(5,1,3,90);O['五维里转']=[V,combine(V,[1,2,3,4,5]).map(r12)];
+  const same=(A,B)=>A.flat().every((q,i)=>Math.abs(q-B.flat()[i])<1e-8),R=w=>spin(2,0,1,w);O['先后']=[same(mul(R(30),R(50)),mul(R(50),R(30))),same(mul(Z[0],Z[1]),mul(Z[1],Z[0]))];const F=[[1,0,0],[0,1,0],[0,0,-1]];O['还会翻面']=[mul(cols(F),F),norm(combine(F,x)),angle(combine(F,x),combine(F,y))];
+  O['斜着照']=[0,15,30,TOP,60,-30].map(w=>{const p=cast(s,sun(w));return [w,p,norm(add(s,p,-1))]});const C=cols(I3.map(e=>cast(e,[0,0,1])));O['斜着照的矩阵']=[C,same(mul(C,C),C),same(C,cols(C))];
+  O['几个音']=[1,2,3,5,10,30].map(m=>[m,left(m),peak(m)]);const D=[0,1,2,3].map(i=>pairs(drift(i))),lo=M=>Math.min(...M.flatMap((r,i)=>r.filter((_,j)=>j<i).map(Math.abs)));O['走样']=[worst(D[0]),lo(D[0]),worst(D[1])];O['走样的零头']=[2,3].map(i=>+Math.log10(worst(D[i])).toFixed(1));return O}
 };
 (async()=>{
   const want=process.argv.slice(2),list=want.length?want:Object.keys(JS);let bad=0;

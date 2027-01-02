@@ -1,9 +1,10 @@
-/* vecviz.js v0.5 — 「从一支箭头到支持向量机」这套课的公共零件
+/* vecviz.js v0.6 — 「从一支箭头到支持向量机」这套课的公共零件
  * 空间（有格子有刻度，把一列数换成画面里的位置）、一份一个环的箭头、一堆平面和它们的交线、飞船、星星、推导板、工具箱条、去硬币课的链接、按章排的路线。
  * 第1层添的：数字墙和贴着星星的墙（能一刀一刀消）、整套的天上（路、飞船、垂线）、整只的石台配方图、一段接一段地放。
  * 第2层添的：飞船在正中间、四周都是星点的一片天，几支箭头撑起来的线、平面和整片空间，立着的石板（画曲线），自己让开的箭头名字，轻点一下。
  * 第3层添的：交给一块矩阵或者一个函数就变形的格子，跟着格子一起歪的分组（飞船也逃不掉），能斜过来摆的平地。
  * 第4层添的：带着尺子的点积、长短、夹角，整套的平地，离原点几步远的圈，照尺子量的夹角弧，系着数的绳子。
+ * 第5层添的：一支一支扶正，照影子；一束光，光照出来的影子（把一个东西压到平面上），空间里的直角记号，石板上的一条条柱子。
  * 依赖：three.js r128、nnviz.js、mvworld.js、pgviz.js；飞船用动画画法，要再加 pleintoon.js，没加载也照样能用；会变形的格子用 wireframe.js 画线。
  * 一页课的骨架用 PG.lesson；本文件把它的两行代码条换成工具箱条，把它的路线换成按章排的。
  *
@@ -13,7 +14,7 @@
  */
 (function(root){
 'use strict';
-const VV={version:'0.5.0'};
+const VV={version:'0.6.0'};
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 /* ---------- 约定：第一、二、三支箭头，第一、二、三行 ---------- */
@@ -71,6 +72,8 @@ VV.change=(A,B)=>VV.cols(VV.cols(VV.mul(A,B)).map(v=>VV.sols(B,v).x));          
 VV.dot=(a,b,M)=>{const c=Array.isArray(M)?VV.combine(M,b):b;return a.reduce((s,v,i)=>s+v*c[i],0)};VV.norm=(a,M)=>Math.sqrt(VV.dot(a,a,M));
 VV.angle=(a,b,M)=>Math.acos(clamp(VV.dot(a,b,M)/VV.norm(a,M)/VV.norm(b,M),-1,1))*180/Math.PI;
 VV.pull=M=>{const a=Math.sqrt(M[0][0]);return [[a,M[0][1]/a],[0,Math.sqrt(M[1][1]-M[0][1]**2/M[0][0])]]};      // 给一把平地上的尺子，找一块能把格子拉成它的：拉完用普通尺子量，和拉之前用它量一样。往右那根轴不拐弯
+VV.qr=A=>{const Q=VV.cols(A).map(v=>v.slice()),n=Q.length,R=Q.map(()=>new Array(n).fill(0));for(let i=0;i<n;i++){for(let j=0;j<i;j++){const k=VV.dot(Q[j],Q[i]);R[j][i]+=k;Q[i]=Q[i].map((v,c)=>v-k*Q[j][c])}R[i][i]=VV.norm(Q[i]);Q[i]=Q[i].map(v=>v/R[i][i])}return {Q:VV.cols(Q),R}};      // 一支一支扶正：减掉落在前面几支上的影子，再把长短变成 1
+VV.project=(A,b)=>{const {Q}=VV.qr(A);return VV.combine(Q,VV.combine(VV.cols(Q),b))};      // 影子：扶正以后，各照各的再相加
 VV.cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 VV.add=(a,b,k=1)=>a.map((v,i)=>v+k*b[i]);VV.lerp=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
 
@@ -429,16 +432,16 @@ VV.room=(S,o)=>{
 VV.tap=(S,fn)=>{let d=null;const el=S.renderer.domElement;S.wrap.addEventListener('pointerdown',e=>{d=e.target===el&&!(e.button>0)?[e.clientX,e.clientY,NV.clock()]:null});addEventListener('pointerup',e=>{if(!d)return;const q=d;d=null;if(Math.hypot(e.clientX-q[0],e.clientY-q[1])<6&&NV.clock()-q[2]<.6)fn(e)})};
 
 /* ---------- 立着的石板：画曲线用，横着是 x，竖着是多高 ---------- */
-// o：group、x y z 正中间、w h、ax ay:{name, lo, hi, step}、n 最多几条、m 一条分几段
+// o：group、x y z 正中间、w h、ax ay:{name, lo, hi, step, text 刻度怎么写}、n 最多几条、m 一条分几段、top 下面还叠着一块（不写横着的刻度，不要底座）
 // D.at(a, b, 往前凸多少)；D.line(i, f, 颜色, 粗细) 画第 i 条，冲出石板的剪掉；D.end(k) 一共用了几条；D.box
 VV.board=(S,o)=>{
-  const id=o.group,{x,y}=o,z=o.z||0,w=o.w,h=o.h,A=o.ax,C=o.ay,m=o.m||80,X=v=>x-w/2+(v-A.lo)/(A.hi-A.lo)*w,Y=v=>y-h/2+(v-C.lo)/(C.hi-C.lo)*h,seq=q=>{const t=[];for(let v=q.lo;v<=q.hi+1e-9;v+=q.step)t.push(v);return t},a=seq(A),c=seq(C),tx=v=>String(v).replace('-','−');
-  const back=MV.boxMesh(w+.34,h+.34,.24,MV.mat('body'),x,y,z-.19),foot=MV.boxMesh(w*.72,.3,.7,MV.mat('foot'),x,y-h/2-.46,z-.2);S.add(id,back,foot);
+  const id=o.group,{x,y}=o,z=o.z||0,w=o.w,h=o.h,A=o.ax,C=o.ay,m=o.m||80,X=v=>x-w/2+(v-A.lo)/(A.hi-A.lo)*w,Y=v=>y-h/2+(v-C.lo)/(C.hi-C.lo)*h,seq=q=>{const t=[];for(let v=q.lo;v<=q.hi+1e-9;v+=q.step)t.push(v);return t},a=seq(A),c=seq(C),tx=(v,q)=>q.text?q.text(v):String(v).replace('-','−');
+  const back=MV.boxMesh(w+.34,h+.34,.24,MV.mat('body'),x,y,z-.19),foot=o.top?null:MV.boxMesh(w*.72,.3,.7,MV.mat('foot'),x,y-h/2-.46,z-.2);S.add(id,back);if(foot)S.add(id,foot);
   const n=(a.length-1)*(c.length-1),tl=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xffffff}),n),M=new THREE.Matrix4(),c1=new THREE.Color(MV.palette.top),c2=new THREE.Color(MV.palette.top2);tl.frustumCulled=false;let k=0;
   for(let i=0;i+1<a.length;i++)for(let j=0;j+1<c.length;j++){const x0=X(a[i]),x1=X(a[i+1]),y0=Y(c[j]),y1=Y(c[j+1]);tl.setColorAt(k,(i+j)%2?c2:c1);tl.setMatrixAt(k++,M.makeScale(x1-x0-.035,y1-y0-.035,.07).setPosition((x0+x1)/2,(y0+y1)/2,z-.035))}S.add(id,tl);
   const ln=PG.bars(S,{group:id,n:2,size:.022,color:0xCBD5E1}),B=PG.bars(S,{group:id,n:(o.n||4)*m,size:.05});let e=0;if(C.lo<0&&C.hi>0)ln.set(e++,V3(X(A.lo),Y(0),z+.02),V3(X(A.hi),Y(0),z+.02));if(A.lo<0&&A.hi>0)ln.set(e++,V3(X(0),Y(C.lo),z+.02),V3(X(0),Y(C.hi),z+.02));ln.end(e);
-  a.forEach(v=>S.label(tx(v),[X(v),y-h/2-.36,z+.1],{group:id,cls:'sm'}));c.forEach(v=>S.label(tx(v),[x-w/2-.4,Y(v),z+.1],{group:id,cls:'sm'}));S.label(`<b>${A.name} →</b>`,[X(A.hi)-.1,y-h/2-.78,z+.1],{group:id});S.label(`<b>${C.name}</b>`,[x-w/2-.25,y+h/2+.42,z+.1],{group:id});
-  const D={X,Y,ax:A,ay:C,at:(p,q,d=0)=>V3(X(p),Y(q),z+d),box:PG.b3(x-w/2-.75,x+w/2+.35,y-h/2-1.05,y+h/2+.62,z-.3,z+.3)};let u=0;
+  if(!o.top)a.forEach(v=>S.label(tx(v,A),[X(v),y-h/2-.36,z+.1],{group:id,cls:'sm'}));c.forEach(v=>S.label(tx(v,C),[x-w/2-.4,Y(v),z+.1],{group:id,cls:'sm'}));if(!o.top)S.label(`<b>${A.name} →</b>`,[X(A.hi)-.1,y-h/2-.78,z+.1],{group:id});S.label(`<b>${C.name}</b>`,[x-w/2-.25,y+h/2+.42,z+.1],{group:id});
+  const D={X,Y,ax:A,ay:C,at:(p,q,d=0)=>V3(X(p),Y(q),z+d),box:PG.b3(x-w/2-.75,x+w/2+.35,y-h/2-(o.top?.3:1.05),y+h/2+.62,z-.3,z+.3)};let u=0;
   D.line=(i,f,col,sz)=>{
     if(i===0)u=0;const dz=.05+.018*i;for(let j=0;j<m;j++){let p=A.lo+(A.hi-A.lo)*j/m,q=A.lo+(A.hi-A.lo)*(j+1)/m,v=f(p),t=f(q);if(Math.max(v,t)<C.lo||Math.min(v,t)>C.hi)continue;const cut=(p,v,q,t)=>{const g=v>C.hi?C.hi:v<C.lo?C.lo:null;return g===null?[p,v]:[p+(q-p)*(g-v)/(t-v),g]},a0=cut(p,v,q,t),a1=cut(q,t,p,v);if(u<B.n)B.set(u++,D.at(a0[0],a0[1],dz),D.at(a1[0],a1[1],dz),col,sz)}return D};
   D.end=()=>{B.end(u);return D};
@@ -513,6 +516,30 @@ VV.ropes=(S,o)=>{
     set(i,a,b,t,w={}){const col=w.col===undefined?(w.hot?0x00F2A9:0x7C93B8):w.col;B.set(i,a,b,col,(o.size||.03)*(w.hot?2:1));const l=L[i],h=t===''||t===undefined?'':`<span style="color:${VV.hex(col)}">${t}</span>`;if(l.h!==h){l.h=h;l.el.innerHTML=h}l.p.copy(a).lerp(b,w.at===undefined?.5:w.at);l.p.y+=w.up===undefined?.3:w.up;if(!h)l.p.set(0,-99,0);return R},
     end(k=n){B.end(k);for(let i=k;i<n;i++)L[i].p.set(0,-99,0);return R}};
   return R;
+};
+
+/* ---------- 一束光、光照出来的影子、空间里的直角 ---------- */
+// VV.beam：o：group、color、r 多粗、opacity。B.set(从哪, 到哪, 亮度)：光从 a 照到 b，越往下越亮；B.off()
+VV.beam=(S,o)=>{
+  const g=new THREE.CylinderGeometry(1,1,1,28,1,true),n=g.attributes.position.count,c=new Float32Array(n*3),a=o.opacity===undefined?.3:o.opacity;for(let i=0;i<n;i++)c.fill(g.attributes.position.getY(i)>0?1:.25,i*3,i*3+3);g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:o.color===undefined?0xFFE9A8:o.color,vertexColors:true,transparent:true,opacity:a,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));m.frustumCulled=false;m.renderOrder=5;S.add(o.group,m);const d=V3(),up=V3(0,1,0);
+  return {m,set(p,q,k=1){d.copy(q).sub(p);const L=d.length();if(L<1e-4){m.scale.setScalar(1e-4);return}m.position.copy(p).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(up,d.multiplyScalar(1/L));m.scale.set(o.r||.3,L,o.r||.3);m.material.opacity=a*k},off(){m.scale.setScalar(1e-4)}};
+};
+// VV.shade：把 o.mesh 沿着光的方向压到一张平面上，压出来的就是影子，跟着它一起动。o：group、mesh、color、opacity。D.set(平面上一点, 平面的法线, 光往哪边走)；D.off()
+VV.shade=(S,o)=>{
+  const m=new THREE.Mesh(o.mesh.geometry,new THREE.MeshBasicMaterial({color:o.color===undefined?0xF6C453:o.color,transparent:true,opacity:o.opacity===undefined?.92:o.opacity,side:THREE.DoubleSide,depthWrite:false}));m.matrixAutoUpdate=false;m.frustumCulled=false;m.renderOrder=4;S.add(o.group,m);const P=new THREE.Matrix4();let on=false;
+  S.onFrame(()=>{if(!on){m.matrix.makeScale(1e-6,1e-6,1e-6);return}o.mesh.updateMatrixWorld();m.matrix.multiplyMatrices(P,o.mesh.matrixWorld);m.matrixWorldNeedsUpdate=true});
+  return {m,set(p,n,d){const k=n.dot(d),h=n.dot(p),a=i=>[d.x,d.y,d.z][i]/k,N=[n.x,n.y,n.z],g=(i,j)=>+(i===j)-a(i)*N[j];on=Math.abs(k)>1e-6;P.set(g(0,0),g(0,1),g(0,2),a(0)*h,g(1,0),g(1,1),g(1,2),a(1)*h,g(2,0),g(2,1),g(2,2),a(2)*h,0,0,0,1);return this},off(){on=false}};
+};
+// VV.corner：直角记号。K.set(第几个, 角在哪, 往哪边, 另一边往哪, 多大)；K.end(几个)
+VV.corner=(S,o)=>{
+  const B=PG.bars(S,{group:o.group,n:2*(o.n||2),size:o.size||.022,color:o.color===undefined?0xF0F9FF:o.color});
+  return {B,set(i,p,u,v,z=.28){const a=u.clone().setLength(z),b=v.clone().setLength(z),c=p.clone().add(a).add(b);B.set(i*2,p.clone().add(a),c);B.set(i*2+1,c,p.clone().add(b));return this},end(n){B.end(n*2);return this}};
+};
+// VV.pegs：石板上一条一条的柱子，从 0 那条线往上往下长，往上的蓝，往下的橙。o：group、board（VV.board）、n 最多几条、depth。G.set([[从哪, 到哪, 多高, 颜色], ...], {k 粗细占几成, col 都用这个颜色})
+VV.pegs=(S,o)=>{
+  const D=o.board,m=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),VV.mat(),o.n),M=new THREE.Matrix4(),c=new THREE.Color();m.frustumCulled=false;for(let i=0;i<o.n;i++)m.setColorAt(i,NV.colors().ice);m.count=0;S.add(o.group,m);
+  return {mesh:m,set(L,w={}){let n=0;L.forEach(([a,b,h,q=w.col])=>{if(n>=o.n)return;const t=clamp(h,D.ay.lo,D.ay.hi),x0=D.X(a),x1=D.X(b),y0=D.Y(0),y1=D.Y(t);m.setMatrixAt(n,M.makeScale(Math.max(.004,(x1-x0)*(w.k||.86)),Math.max(.004,Math.abs(y1-y0)),o.depth||.22).setPosition((x0+x1)/2,(y0+y1)/2,D.box.z1+(o.depth||.22)/2-.26));m.setColorAt(n++,c.set(q===undefined?(h<0?0xF08A3C:0x3FA9F5):q))});m.count=n;m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true;return this}};
 };
 
 /* ---------- 讲解面板里的东西 ---------- */
